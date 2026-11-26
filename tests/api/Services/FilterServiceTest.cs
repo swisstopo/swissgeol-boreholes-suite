@@ -14,6 +14,9 @@ public class FilterServiceTest
 {
     private const string AdminSubjectId = "sub_admin";
     private const string EditorSubjectId = "sub_editor";
+    private const string HasProfilesAttribute = "hasProfiles";
+    private const string HasDocumentsAttribute = "hasDocuments";
+    private const string HasPhotosAttribute = "hasPhotos";
     private BdmsContext context;
     private FilterService filterService;
     private User adminUser;
@@ -2387,7 +2390,7 @@ public class FilterServiceTest
             .Include(b => b.Workflow)
             .SingleAsync(b => b.Id == 1000000);
         CollectionAssert.AreEquivalent(
-            new[] { "id", "type", "name", "restriction", "purpose", "totalDepth", "hasProfiles", "hasDocuments", "hasPhotos", "workflowStatus", "hasRequestedChanges" },
+            new[] { "id", "type", "name", "restriction", "purpose", "totalDepth", HasProfilesAttribute, HasDocumentsAttribute, HasPhotosAttribute, "workflowStatus", "hasRequestedChanges" },
             firstFeature.Attributes.GetNames());
         Assert.AreEqual(1000000, firstFeature.Attributes["id"]);
         Assert.AreEqual(null, firstFeature.Attributes["type"]);
@@ -2517,7 +2520,7 @@ public class FilterServiceTest
         foreach (var feature in result)
         {
             CollectionAssert.AreEquivalent(
-                new[] { "id", "type", "name", "restriction", "purpose", "totalDepth", "hasProfiles", "hasDocuments", "hasPhotos" },
+                new[] { "id", "type", "name", "restriction", "purpose", "totalDepth", HasProfilesAttribute, HasDocumentsAttribute, HasPhotosAttribute },
                 feature.Attributes.GetNames());
         }
     }
@@ -2531,9 +2534,9 @@ public class FilterServiceTest
 
         var attachmentBoreholeIds = new Dictionary<string, HashSet<int>>
         {
-            ["hasProfiles"] = (await context.Profiles.Select(p => p.BoreholeId).ToListAsync()).ToHashSet(),
-            ["hasDocuments"] = (await context.Documents.Select(d => d.BoreholeId).ToListAsync()).ToHashSet(),
-            ["hasPhotos"] = (await context.Photos.Select(p => p.BoreholeId).ToListAsync()).ToHashSet(),
+            [HasProfilesAttribute] = (await context.Profiles.Select(p => p.BoreholeId).ToListAsync()).ToHashSet(),
+            [HasDocumentsAttribute] = (await context.Documents.Select(d => d.BoreholeId).ToListAsync()).ToHashSet(),
+            [HasPhotosAttribute] = (await context.Photos.Select(p => p.BoreholeId).ToListAsync()).ToHashSet(),
         };
         var featureWithoutAttachments = result.Single(feature => (int)feature.Attributes["id"] == boreholeWithoutAttachments.Id);
         foreach (var (attribute, boreholeIds) in attachmentBoreholeIds)
@@ -2556,9 +2559,9 @@ public class FilterServiceTest
 
         var filtersByAttribute = new Dictionary<string, BoreholeFilterCriteria>
         {
-            ["hasProfiles"] = new() { HasProfiles = BooleanFilterValue.True },
-            ["hasDocuments"] = new() { HasDocuments = BooleanFilterValue.True },
-            ["hasPhotos"] = new() { HasPhotos = BooleanFilterValue.True },
+            [HasProfilesAttribute] = new() { HasProfiles = BooleanFilterValue.True },
+            [HasDocumentsAttribute] = new() { HasDocuments = BooleanFilterValue.True },
+            [HasPhotosAttribute] = new() { HasPhotos = BooleanFilterValue.True },
         };
         foreach (var (attribute, filter) in filtersByAttribute)
         {
@@ -2576,7 +2579,7 @@ public class FilterServiceTest
         var anonymousResult = await anonymousFilterService.GetMapFeaturesAsync(null, adminUser);
         var result = await filterService.GetMapFeaturesAsync(null, adminUser);
 
-        foreach (var attribute in new[] { "hasProfiles", "hasDocuments", "hasPhotos" })
+        foreach (var attribute in new[] { HasProfilesAttribute, HasDocumentsAttribute, HasPhotosAttribute })
         {
             CollectionAssert.AreEqual(
                 result.Select(feature => feature.Attributes[attribute]).ToList(),
