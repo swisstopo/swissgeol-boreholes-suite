@@ -1,8 +1,9 @@
 ﻿import { FC } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Button, Stack, Typography } from "@mui/material";
 import { NullableBooleanCounts } from "../../../../api/borehole.ts";
+import { FilterButtonGroup } from "./FilterButtonGroup.tsx";
 import { SearchData } from "./filterData/filterInterfaces";
+import { countOf } from "./filterUtils.ts";
 
 interface FilterBooleanButtonsProps {
   item: SearchData;
@@ -46,37 +47,16 @@ export const FilterBooleanButtons: FC<FilterBooleanButtonsProps> = ({
   };
 
   return (
-    <Box data-cy={`${item.key}-formSelect`}>
-      {item.label ? (
-        <Typography variant="body2" sx={{ mb: 0.5 }}>
-          {t(item.label)}
-        </Typography>
-      ) : null}
-
-      <Stack direction="row" flexWrap="wrap" gap={0.5}>
-        {options.map(opt => {
-          const isSelected = filterValue === opt.value;
-          const count = counts?.[opt.countKey] ?? 0;
-          const hasCount = counts !== undefined;
-          // Disable when count information is available and there would be zero matches,
-          // unless the option is already selected (so the user can always clear).
-          const disabled = hasCount && !isSelected && count < 1;
-          const label = hasCount ? `${t(opt.labelKey)} (${count})` : t(opt.labelKey);
-          return (
-            <Button
-              key={opt.key}
-              size="small"
-              variant="outlined"
-              className={isSelected ? "selected" : undefined}
-              onClick={() => toggle(opt.value)}
-              disabled={disabled}
-              sx={{ textTransform: "none" }}
-              data-cy={`${item.key}-button-${opt.key}`}>
-              {label}
-            </Button>
-          );
-        })}
-      </Stack>
-    </Box>
+    <FilterButtonGroup
+      item={item}
+      selectedVariant="outlined"
+      options={options.map(option => ({
+        key: option.key,
+        label: t(option.labelKey),
+        isSelected: filterValue === option.value,
+        count: countOf(counts, option.countKey),
+        onClick: () => toggle(option.value),
+      }))}
+    />
   );
 };

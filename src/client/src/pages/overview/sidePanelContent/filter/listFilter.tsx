@@ -8,9 +8,9 @@ import { FilterAdaptiveSelect } from "./FilterAdaptiveSelect.tsx";
 import { FilterAutocomplete } from "./FilterAutocomplete.tsx";
 import { FilterBooleanButtons } from "./FilterBooleanButtons.tsx";
 import { FilterInputConfig } from "./filterData/filterInterfaces.ts";
+import { FilterDateField } from "./FilterDateField.tsx";
 import { FilterDomainSelect } from "./FilterDomainSelect.tsx";
 import { FilterNumberField } from "./FilterNumberField.tsx";
-import { FilterTextField } from "./FilterTextField.tsx";
 import {
   getBooleanCountsForField,
   getDomainCountsForField,
@@ -61,11 +61,10 @@ export const ListFilter: FC<ListFilterProps> = ({ inputConfig, stats }) => {
                 />
               )}
               {filterItem.type === "Date" && (
-                <FilterTextField
+                <FilterDateField
                   item={filterItem}
                   filterValue={(value as string) ?? null}
                   onUpdate={value => updateChange(filterItem.key, value)}
-                  type="date"
                 />
               )}
               {filterItem.type === "Dropdown" && filterItem?.schema && (

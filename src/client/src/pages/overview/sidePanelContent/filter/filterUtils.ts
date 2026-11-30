@@ -33,6 +33,15 @@ export const getDomainCountsForField = (
   return value as Record<number, number>;
 };
 
+/** The number of boreholes matching a filter option, or undefined while the counts are not known. */
+export const countOf = <Key extends PropertyKey>(counts: Partial<Record<Key, number>> | undefined, key: Key) =>
+  counts === undefined ? undefined : (counts[key] ?? 0);
+
+// Disable when count information is available and there would be zero matches,
+// unless the option is already selected (so the user can always clear).
+export const hasNoMatches = (count: number | undefined, isSelected: boolean) =>
+  count !== undefined && !isSelected && count < 1;
+
 export const textMultiSelectOptions = (
   field: string,
   stats: FilterStatsResponse | undefined,

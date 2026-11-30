@@ -39,6 +39,11 @@ const restrictionUntilFilters: FilterInputConfig = {
   ),
 };
 
+const groundwaterFilter: FilterInputConfig = {
+  ...totalDepthFilters,
+  searchData: boreholeSearchData.filter(item => item.key === "hasGroundwater"),
+};
+
 // Renders fields of the filter drawer next to the request they produce.
 const renderFilters = (inputConfig: FilterInputConfig, searchParams = "") => {
   const UrlParams = urlParamsWrapper(searchParams);
@@ -112,6 +117,16 @@ describe("active filter request", () => {
       fireEvent.blur(upperBound);
 
       await waitFor(() => expect(request.current.restrictionUntilTo).toBe("1750-01-01"));
+    });
+
+    it("applies a yes or no option and clears it on a second click", async () => {
+      const request = renderFilters(groundwaterFilter);
+
+      fireEvent.click(screen.getByRole("button", { name: "yes" }));
+      await waitFor(() => expect(request.current.hasGroundwater).toBe("true"));
+
+      fireEvent.click(screen.getByRole("button", { name: "yes" }));
+      await waitFor(() => expect(request.current.hasGroundwater).toBeUndefined());
     });
 
     it("ignores letters typed into a depth field", async () => {

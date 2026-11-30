@@ -1,7 +1,7 @@
-import { useTranslation } from "react-i18next";
-import { Box, Button, Stack, Typography } from "@mui/material";
+import { FilterButtonGroup } from "./FilterButtonGroup.tsx";
 import { SearchData } from "./filterData/filterInterfaces.ts";
 import { FilterMultiSelect, FilterMultiSelectOption } from "./FilterMultiSelect.tsx";
+import { countOf } from "./filterUtils.ts";
 
 const buttonThreshold = 7;
 
@@ -20,8 +20,6 @@ export const FilterAdaptiveSelect = <T extends number | string>({
   onUpdate,
   counts,
 }: FilterAdaptiveSelectProps<T>) => {
-  const { t } = useTranslation();
-
   if (options.length > buttonThreshold) {
     return (
       <FilterMultiSelect<T>
@@ -41,33 +39,16 @@ export const FilterAdaptiveSelect = <T extends number | string>({
   };
 
   return (
-    <Box data-cy={`${item.key}-formSelect`}>
-      {item.label ? (
-        <Typography variant="body2" sx={{ mb: 0.5 }}>
-          {t(item.label)}
-        </Typography>
-      ) : null}
-      <Stack direction="row" flexWrap="wrap" gap={0.5}>
-        {options.map(opt => {
-          const isSelected = selected.includes(opt.key);
-          const count = counts?.[opt.key] ?? 0;
-          const hasCount = counts !== undefined;
-          const disabled = hasCount && !isSelected && count < 1;
-          const label = hasCount ? `${opt.label} (${count})` : opt.label;
-          return (
-            <Button
-              key={String(opt.key)}
-              size="small"
-              variant={isSelected ? "contained" : "outlined"}
-              onClick={() => toggle(opt.key)}
-              disabled={disabled}
-              sx={{ textTransform: "none" }}
-              data-cy={`${item.key}-button-${opt.key}`}>
-              {label}
-            </Button>
-          );
-        })}
-      </Stack>
-    </Box>
+    <FilterButtonGroup
+      item={item}
+      selectedVariant="contained"
+      options={options.map(option => ({
+        key: option.key,
+        label: option.label,
+        isSelected: selected.includes(option.key),
+        count: countOf(counts, option.key),
+        onClick: () => toggle(option.key),
+      }))}
+    />
   );
 };

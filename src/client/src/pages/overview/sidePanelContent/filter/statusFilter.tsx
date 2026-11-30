@@ -1,8 +1,12 @@
 import { FC } from "react";
-import { Box, Button, Stack } from "@mui/material";
 import { WorkflowStatus } from "@swissgeol/ui-core";
 import { useCapitalizedTranslation } from "../../../../hooks/useCapitalizedTranslation.ts";
 import { FilterKey } from "../../filterParsers.ts";
+import { FilterAdaptiveSelect } from "./FilterAdaptiveSelect.tsx";
+import { SearchData } from "./filterData/filterInterfaces.ts";
+
+// No title: the filter section heading names it.
+const workflowStatusItem: SearchData = { key: "workflow-status" };
 
 interface StatusFilterProps {
   selectedWorkflowStatus?: string[];
@@ -20,38 +24,13 @@ export const StatusFilter: FC<StatusFilterProps> = ({ selectedWorkflowStatus, se
     WorkflowStatus.Published,
   ];
 
-  const selected = selectedWorkflowStatus ?? [];
-  const toggle = (key: string) => {
-    const next = selected.includes(key) ? selected.filter(k => k !== key) : [...selected, key];
-    setFilterField("workflowStatus", next.length === 0 ? null : next);
-  };
-
   return (
-    <Box data-cy="workflow-status-formSelect">
-      <Stack direction="row" flexWrap="wrap" gap={0.5}>
-        {workflowStatus.map(status => {
-          const isSelected = selected.includes(status);
-          const count = counts?.[status] ?? 0;
-          const hasCount = counts !== undefined;
-          // Disable when count information is available and there would be zero matches,
-          // unless the option is already selected (so the user can always clear).
-          const disabled = hasCount && !isSelected && count < 1;
-          const statusLabel = ct(`statuses.${status}`);
-          const label = hasCount ? `${statusLabel} (${count})` : statusLabel;
-          return (
-            <Button
-              key={status}
-              size="small"
-              variant={isSelected ? "contained" : "outlined"}
-              onClick={() => toggle(status)}
-              disabled={disabled}
-              sx={{ textTransform: "none" }}
-              data-cy={`workflow-status-button-${status}`}>
-              {label}
-            </Button>
-          );
-        })}
-      </Stack>
-    </Box>
+    <FilterAdaptiveSelect<string>
+      item={workflowStatusItem}
+      options={workflowStatus.map(status => ({ key: status, label: ct(`statuses.${status}`) }))}
+      filterValue={selectedWorkflowStatus}
+      onUpdate={value => setFilterField("workflowStatus", value ?? null)}
+      counts={counts}
+    />
   );
 };
