@@ -32,17 +32,26 @@ const totalDepthFilters: FilterInputConfig = {
   searchData: boreholeSearchData.filter(item => item.key === "totalDepthMin" || item.key === "totalDepthMax"),
 };
 
-// Renders the total depth fields of the filter drawer next to the request they produce.
-const renderTotalDepthFilters = (searchParams = "") => {
+const restrictionUntilFilters: FilterInputConfig = {
+  ...totalDepthFilters,
+  searchData: boreholeSearchData.filter(
+    item => item.key === "restrictionUntilFrom" || item.key === "restrictionUntilTo",
+  ),
+};
+
+// Renders fields of the filter drawer next to the request they produce.
+const renderFilters = (inputConfig: FilterInputConfig, searchParams = "") => {
   const UrlParams = urlParamsWrapper(searchParams);
   const Wrapper: FC<PropsWithChildren> = ({ children }) => (
     <UrlParams>
-      <ListFilter inputConfig={totalDepthFilters} stats={undefined} />
+      <ListFilter inputConfig={inputConfig} stats={undefined} />
       {children}
     </UrlParams>
   );
   return renderHook(() => useActiveFilterRequest(), { wrapper: Wrapper }).result;
 };
+
+const renderTotalDepthFilters = (searchParams = "") => renderFilters(totalDepthFilters, searchParams);
 
 // Types one character after the other, as a user does.
 const type = (input: HTMLInputElement, text: string) => {
@@ -83,6 +92,28 @@ describe("active filter request", () => {
   });
 
   describe("from typing in the filter drawer", () => {
+    // A date picker changes its value with every digit of the year typed.
+    it("applies a date typed digit by digit", async () => {
+      const request = renderFilters(restrictionUntilFilters);
+      const lowerBound = screen.getByPlaceholderText<HTMLInputElement>("afterDate");
+
+      for (const value of ["0002-06-30", "0020-06-30", "0202-06-30", "2025-06-30"]) {
+        fireEvent.change(lowerBound, { target: { value } });
+      }
+
+      await waitFor(() => expect(request.current.restrictionUntilFrom).toBe("2025-06-30"), afterApplyDelay);
+    });
+
+    it("applies the date the field shows, however early its year", async () => {
+      const request = renderFilters(restrictionUntilFilters);
+      const upperBound = screen.getByPlaceholderText<HTMLInputElement>("beforeDate");
+
+      fireEvent.change(upperBound, { target: { value: "1750-01-01" } });
+      fireEvent.blur(upperBound);
+
+      await waitFor(() => expect(request.current.restrictionUntilTo).toBe("1750-01-01"));
+    });
+
     it("ignores letters typed into a depth field", async () => {
       const request = renderTotalDepthFilters();
 
@@ -168,10 +199,10 @@ describe("active filter request", () => {
     });
 
     it("drops a date bound the date picker does not accept", () => {
-      const request = renderFilterRequestFromLink("?restrictionUntilFrom=1800-12-31&restrictionUntilTo=1801-01-01");
+      const request = renderFilterRequestFromLink("?restrictionUntilFrom=0000-12-31&restrictionUntilTo=1750-01-01");
 
       expect(request.restrictionUntilFrom).toBeUndefined();
-      expect(request.restrictionUntilTo).toBe("1801-01-01");
+      expect(request.restrictionUntilTo).toBe("1750-01-01");
     });
 
     it("drops a date bound in another format", () => {

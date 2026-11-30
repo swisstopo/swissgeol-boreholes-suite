@@ -66,7 +66,6 @@ export const ListFilter: FC<ListFilterProps> = ({ inputConfig, stats }) => {
                   filterValue={(value as string) ?? null}
                   onUpdate={value => updateChange(filterItem.key, value)}
                   type="date"
-                  debounceMs={0}
                 />
               )}
               {filterItem.type === "Dropdown" && filterItem?.schema && (

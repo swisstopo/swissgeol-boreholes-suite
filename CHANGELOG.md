@@ -28,6 +28,7 @@
 - A failed stratigraphy extraction is no longer started again on its own when returning to the browser tab or when the network connection comes back. Extracting again is up to the user.
 - The depth filters in the overview only accept numbers, so typing a letter no longer replaces the overview with an error page.
 - Filter values in a link or from the previous visit that the filter panel cannot produce, such as an impossible date, an unknown workflow status or a list of more than 100 entries, are ignored instead of showing an error page.
+- A date typed into the restriction filter of the overview is applied whatever its year. Before, a year up to 1800 was ignored without notice while the field kept showing it.
 
 ## v2.2.115 - 2026-11-16
 

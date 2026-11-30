@@ -1,4 +1,4 @@
-import { FC, useCallback, useEffect, useRef, useState } from "react";
+import { FC, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TextField, Typography } from "@mui/material";
 import { useDebounce } from "@uidotdev/usehooks";
@@ -9,14 +9,16 @@ interface FilterTextFieldProps {
   filterValue: string | null;
   onUpdate: (value: string | null) => void;
   type?: string;
-  debounceMs?: number;
 }
 
-export const FilterTextField: FC<FilterTextFieldProps> = ({ item, filterValue, onUpdate, type, debounceMs = 1000 }) => {
+// A date picker changes its value with every digit of the year typed, so a value applies only once typing stops.
+const applyDelayMs = 1000;
+
+export const FilterTextField: FC<FilterTextFieldProps> = ({ item, filterValue, onUpdate, type }) => {
   const { t } = useTranslation();
   const labelKey = item?.label || undefined;
   const [localValue, setLocalValue] = useState(filterValue ?? "");
-  const debouncedValue = useDebounce(localValue, debounceMs);
+  const debouncedValue = useDebounce(localValue, applyDelayMs);
   const lastCommittedRef = useRef<string | null>(filterValue || null);
   const onUpdateRef = useRef(onUpdate);
 
@@ -34,25 +36,12 @@ export const FilterTextField: FC<FilterTextFieldProps> = ({ item, filterValue, o
     lastCommittedRef.current = filterValue || null;
   }, [filterValue]);
 
-  const isValidDate = useCallback(
-    (value: string | null): boolean => {
-      if (type !== "date" || !value) return true;
-      const date = new Date(value);
-      return !Number.isNaN(date.getTime()) && date.getFullYear() > 1800;
-    },
-    [type],
-  );
-
   useEffect(() => {
     const value = debouncedValue || null;
     if (value === lastCommittedRef.current) return;
-
-    // For date inputs, validate the date before updating
-    if (!isValidDate(value)) return;
-
     lastCommittedRef.current = value;
     onUpdateRef.current(value);
-  }, [debouncedValue, type, isValidDate]);
+  }, [debouncedValue]);
 
   return (
     <>
@@ -72,7 +61,6 @@ export const FilterTextField: FC<FilterTextFieldProps> = ({ item, filterValue, o
         onBlur={() => {
           const value = localValue || null;
           if (value === lastCommittedRef.current) return;
-          if (!isValidDate(value)) return;
           lastCommittedRef.current = value;
           onUpdateRef.current(value);
         }}

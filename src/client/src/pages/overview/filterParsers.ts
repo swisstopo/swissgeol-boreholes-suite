@@ -44,12 +44,10 @@ export const parseAsApiInteger = createParser({
   eq: parseAsInteger.eq,
 });
 
-// The filter drawer ignores earlier years, which a date picker produces while a year is typed digit by digit.
-const lastIgnoredFilterYear = 1800;
-
+// Dates start at year 1 in the date picker and in the API, which rejects the whole request for year 0.
 const isFilterDate = (value: string) => {
   const date = parseAsIsoDate.parse(value);
-  return date !== null && parseAsIsoDate.serialize(date) === value && date.getUTCFullYear() > lastIgnoredFilterYear;
+  return date !== null && parseAsIsoDate.serialize(date) === value && date.getUTCFullYear() > 0;
 };
 
 /**
