@@ -1083,9 +1083,9 @@ public class BoreholeExportControllerTest
             {
                 var sortedItems = SortByContent((System.Collections.IEnumerable)value, prop.PropertyType);
                 prop.SetValue(entity, sortedItems);
-                foreach (var item in sortedItems.Cast<object?>().Where(item => item != null && IsComplexType(item.GetType())))
+                foreach (var item in sortedItems.OfType<object>().Where(item => IsComplexType(item.GetType())))
                 {
-                    SortExportedCollections(item!, visited);
+                    SortExportedCollections(item, visited);
                 }
             }
             else if (IsComplexType(value.GetType()))
@@ -1097,8 +1097,8 @@ public class BoreholeExportControllerTest
 
     private static System.Collections.IList SortByContent(System.Collections.IEnumerable items, Type collectionType)
     {
-        var elementType = collectionType.GetGenericArguments().Single();
-        var sortedItems = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(elementType))!;
+        var listType = typeof(List<>).MakeGenericType(collectionType.GetGenericArguments().Single());
+        var sortedItems = (System.Collections.IList?)Activator.CreateInstance(listType) ?? throw new InvalidOperationException($"Could not create a {listType.Name}.");
         foreach (var item in items.Cast<object?>().OrderBy(GetSortKey, StringComparer.Ordinal))
         {
             sortedItems.Add(item);
