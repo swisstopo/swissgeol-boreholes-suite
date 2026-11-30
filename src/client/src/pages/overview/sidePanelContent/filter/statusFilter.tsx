@@ -2,7 +2,7 @@ import { FC } from "react";
 import { Box, Button, Stack } from "@mui/material";
 import { WorkflowStatus } from "@swissgeol/ui-core";
 import { useCapitalizedTranslation } from "../../../../hooks/useCapitalizedTranslation.ts";
-import { FilterKey } from "../../useBoreholeUrlParams.ts";
+import { FilterKey } from "../../filterParsers.ts";
 
 interface StatusFilterProps {
   selectedWorkflowStatus?: string[];

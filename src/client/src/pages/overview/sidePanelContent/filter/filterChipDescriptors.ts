@@ -3,8 +3,8 @@ import PolygonIcon from "../../../../assets/icons/polygon.svg?react";
 import type { TFunction } from "i18next";
 import type { Codelist, Workgroup } from "../../../../api/generated";
 import { capitalizeFirstLetter } from "../../../../utils";
+import { FilterKey } from "../../filterParsers.ts";
 import { PolygonVertices } from "../../polygonFilter.ts";
-import { FilterKey } from "../../useBoreholeUrlParams.ts";
 
 type ChipDescriptor = {
   id: string;

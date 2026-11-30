@@ -1,4 +1,16 @@
-﻿import { createParser, parseAsArrayOf, parseAsInteger, parseAsIsoDate, SingleParser } from "nuqs";
+﻿import { WorkflowStatus } from "@swissgeol/ui-core";
+import {
+  createParser,
+  parseAsArrayOf,
+  parseAsFloat,
+  parseAsInteger,
+  parseAsIsoDate,
+  parseAsString,
+  parseAsStringLiteral,
+  SingleParser,
+} from "nuqs";
+import { parseAsPolygon } from "./polygonFilter.ts";
+import { SessionKeys } from "./SessionKey.ts";
 
 // The API reads IDs as signed 32-bit integers and rejects the whole request when one lies outside that range.
 const apiIntegerLimit = 2 ** 31;
@@ -48,3 +60,55 @@ export const parseAsFilterDate = createParser({
   parse: value => (isFilterDate(value) ? value : null),
   serialize: value => value,
 });
+
+// Filter fields
+export const filterParsers = {
+  originalName: parseAsString,
+  projectName: parseAsString,
+  name: parseAsString,
+  statusId: parseAsApiList(parseAsApiInteger),
+  typeId: parseAsApiList(parseAsApiInteger),
+  purposeId: parseAsApiList(parseAsApiInteger),
+  workgroupId: parseAsApiList(parseAsApiInteger),
+  restrictionId: parseAsApiList(parseAsApiInteger),
+  canton: parseAsApiList(parseAsString),
+  municipality: parseAsApiList(parseAsString),
+  logToolTypeId: parseAsApiList(parseAsApiInteger),
+  sourceTypeId: parseAsApiList(parseAsApiInteger),
+  identifierTypeId: parseAsApiList(parseAsApiInteger),
+  identifierValue: parseAsString,
+  restrictionUntilFrom: parseAsFilterDate,
+  restrictionUntilTo: parseAsFilterDate,
+  totalDepthMin: parseAsFloat,
+  totalDepthMax: parseAsFloat,
+  topBedrockFreshMdMin: parseAsFloat,
+  topBedrockFreshMdMax: parseAsFloat,
+  topBedrockWeatheredMdMin: parseAsFloat,
+  topBedrockWeatheredMdMax: parseAsFloat,
+  nationalInterest: parseAsStringLiteral(["true", "false", "null"] as const),
+  coreRepositoryStored: parseAsStringLiteral(["true", "false", "null"] as const),
+  topBedrockIntersected: parseAsStringLiteral(["true", "false", "null"] as const),
+  hasGroundwater: parseAsStringLiteral(["true", "false", "null"] as const),
+  hasGeometry: parseAsStringLiteral(["true", "false", "null"] as const),
+  hasLogs: parseAsStringLiteral(["true", "false", "null"] as const),
+  hasProfiles: parseAsStringLiteral(["true", "false", "null"] as const),
+  hasPhotos: parseAsStringLiteral(["true", "false", "null"] as const),
+  hasDocuments: parseAsStringLiteral(["true", "false", "null"] as const),
+  workflowStatus: parseAsApiList(parseAsStringLiteral(Object.values(WorkflowStatus))),
+  polygon: parseAsPolygon,
+};
+
+export type FilterKey = keyof typeof filterParsers;
+
+/**
+ * The overview filters saved in the session, each read like a filter link, so a value the filter panel
+ * could not have produced is left out.
+ */
+export const readFilterValuesFromSession = () =>
+  Object.fromEntries(
+    (Object.keys(filterParsers) as FilterKey[]).flatMap(key => {
+      const sessionValue = sessionStorage.getItem(SessionKeys[key]);
+      const value = sessionValue === null ? null : filterParsers[key].parse(sessionValue);
+      return value === null ? [] : [[key, value] as const];
+    }),
+  );

@@ -4,11 +4,13 @@ import { focusManager, hashKey, QueryClient, QueryClientProvider } from "@tansta
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toPolygonGeometry } from "../pages/overview/polygonFilter.ts";
+import { SessionKeys } from "../pages/overview/SessionKey.ts";
 import {
   buildBulkEditRequest,
   filterBoreholesMapQueryOptions,
   filterBoreholesQueryOptions,
   FilterRequest,
+  getDefaultFilterRequestFromSession,
   toMapFilterCriteria,
   useFilterStats,
   useOverviewBoreholes,
@@ -53,6 +55,30 @@ describe("buildBulkEditRequest", () => {
 
     expect(request.fieldsToUpdate).toEqual(["restrictionId"]);
     expect(request.update).toEqual({ restrictionId: null });
+  });
+});
+
+describe("getDefaultFilterRequestFromSession", () => {
+  afterEach(() => {
+    sessionStorage.clear();
+  });
+
+  it("drops session filter values the filter panel could not have produced and keeps the others", () => {
+    sessionStorage.setItem(SessionKeys.statusId, "1,2,99999999999");
+    sessionStorage.setItem(SessionKeys.workflowStatus, "Draft,Archived");
+    sessionStorage.setItem(SessionKeys.restrictionUntilFrom, "2024-02-30");
+    sessionStorage.setItem(SessionKeys.restrictionUntilTo, "2025-06-30");
+    sessionStorage.setItem(SessionKeys.totalDepthMin, "X");
+    sessionStorage.setItem(SessionKeys.totalDepthMax, "-12.5");
+
+    const request = getDefaultFilterRequestFromSession();
+
+    expect(request.statusId).toEqual([1, 2]);
+    expect(request.workflowStatus).toEqual(["Draft"]);
+    expect(request.restrictionUntilFrom).toBeUndefined();
+    expect(request.restrictionUntilTo).toBe("2025-06-30");
+    expect(request.totalDepthMin).toBeUndefined();
+    expect(request.totalDepthMax).toBe(-12.5);
   });
 });
 

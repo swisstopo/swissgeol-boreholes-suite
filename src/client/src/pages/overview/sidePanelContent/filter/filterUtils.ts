@@ -1,5 +1,5 @@
 import { FilterStatsResponse, NullableBooleanCounts } from "../../../../api/borehole.ts";
-import { FilterKey } from "../../useBoreholeUrlParams.ts";
+import { FilterKey } from "../../filterParsers.ts";
 import { SearchData } from "./filterData/filterInterfaces.ts";
 
 export const filterForAnonymousMode = (searchData: SearchData[], anonymousModeEnabled: boolean): SearchData[] =>
