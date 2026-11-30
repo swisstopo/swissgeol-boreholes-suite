@@ -24,6 +24,8 @@ export const NumericFormatWithThousandSeparator: FC<Readonly<CustomProps>> = pro
         });
       }}
       thousandSeparator="'"
+      // A typed comma, the Swiss decimal separator, becomes a decimal point.
+      allowedDecimalSeparators={[".", ","]}
       valueIsNumericString
       inputMode="decimal"
     />

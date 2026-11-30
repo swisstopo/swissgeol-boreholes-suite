@@ -8,6 +8,7 @@ import { FilterAutocomplete } from "./FilterAutocomplete.tsx";
 import { FilterBooleanButtons } from "./FilterBooleanButtons.tsx";
 import { FilterInputConfig } from "./filterData/filterInterfaces.ts";
 import { FilterDomainSelect } from "./FilterDomainSelect.tsx";
+import { FilterNumberField } from "./FilterNumberField.tsx";
 import { FilterTextField } from "./FilterTextField.tsx";
 import {
   getBooleanCountsForField,
@@ -44,9 +45,9 @@ export const ListFilter: FC<ListFilterProps> = ({ inputConfig, stats }) => {
           <Box key={filterItem.key}>
             <FormContainer mt={filterItem?.label ? -0.5 : -4} rowGap={0}>
               {filterItem.type === "Input" && filterItem.isNumber && (
-                <FilterTextField
+                <FilterNumberField
                   item={filterItem}
-                  filterValue={(value as string) ?? null}
+                  filterValue={typeof value === "number" ? value : null}
                   onUpdate={value => updateChange(filterItem.key, value)}
                 />
               )}

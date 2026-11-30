@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef } from "react";
+import { WorkflowStatus } from "@swissgeol/ui-core";
 import {
-  parseAsArrayOf,
   parseAsBoolean,
   parseAsFloat,
   parseAsInteger,
@@ -9,6 +9,7 @@ import {
   useQueryStates,
 } from "nuqs";
 import { LegendThemeKey, legendThemeKeys } from "../../components/map/legend/legendThemes.ts";
+import { parseAsApiInteger, parseAsApiList, parseAsFilterDate } from "./filterParsers.ts";
 import { parseAsPolygon, PolygonVertices } from "./polygonFilter.ts";
 import { SessionKeys } from "./SessionKey.ts";
 import { nullableBooleanFilterKeys } from "./sidePanelContent/filter/filterUtils.ts";
@@ -43,19 +44,19 @@ export const filterParsers = {
   originalName: parseAsString,
   projectName: parseAsString,
   name: parseAsString,
-  statusId: parseAsArrayOf(parseAsInteger),
-  typeId: parseAsArrayOf(parseAsInteger),
-  purposeId: parseAsArrayOf(parseAsInteger),
-  workgroupId: parseAsArrayOf(parseAsInteger),
-  restrictionId: parseAsArrayOf(parseAsInteger),
-  canton: parseAsArrayOf(parseAsString),
-  municipality: parseAsArrayOf(parseAsString),
-  logToolTypeId: parseAsArrayOf(parseAsInteger),
-  sourceTypeId: parseAsArrayOf(parseAsInteger),
-  identifierTypeId: parseAsArrayOf(parseAsInteger),
+  statusId: parseAsApiList(parseAsApiInteger),
+  typeId: parseAsApiList(parseAsApiInteger),
+  purposeId: parseAsApiList(parseAsApiInteger),
+  workgroupId: parseAsApiList(parseAsApiInteger),
+  restrictionId: parseAsApiList(parseAsApiInteger),
+  canton: parseAsApiList(parseAsString),
+  municipality: parseAsApiList(parseAsString),
+  logToolTypeId: parseAsApiList(parseAsApiInteger),
+  sourceTypeId: parseAsApiList(parseAsApiInteger),
+  identifierTypeId: parseAsApiList(parseAsApiInteger),
   identifierValue: parseAsString,
-  restrictionUntilFrom: parseAsString,
-  restrictionUntilTo: parseAsString,
+  restrictionUntilFrom: parseAsFilterDate,
+  restrictionUntilTo: parseAsFilterDate,
   totalDepthMin: parseAsFloat,
   totalDepthMax: parseAsFloat,
   topBedrockFreshMdMin: parseAsFloat,
@@ -71,7 +72,7 @@ export const filterParsers = {
   hasProfiles: parseAsStringLiteral(["true", "false", "null"] as const),
   hasPhotos: parseAsStringLiteral(["true", "false", "null"] as const),
   hasDocuments: parseAsStringLiteral(["true", "false", "null"] as const),
-  workflowStatus: parseAsArrayOf(parseAsString),
+  workflowStatus: parseAsApiList(parseAsStringLiteral(Object.values(WorkflowStatus))),
   polygon: parseAsPolygon,
 };
 
