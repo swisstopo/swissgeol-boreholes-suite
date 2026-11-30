@@ -1,4 +1,4 @@
-import { HTMLAttributes, KeyboardEvent, SyntheticEvent, useMemo } from "react";
+import { HTMLAttributes, KeyboardEvent, SyntheticEvent, useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Autocomplete, Box, Chip, TextField, Typography } from "@mui/material";
 import { CircleX } from "lucide-react";
@@ -27,6 +27,7 @@ export const FilterMultiSelect = <T extends number | string>({
   counts,
 }: FilterMultiSelectProps<T>) => {
   const { t } = useTranslation();
+  const titleId = useId();
 
   const selectedOptions = useMemo(
     () => (filterValue ?? []).map(id => options.find(o => o.key === id) ?? { key: id, label: String(id) }),
@@ -46,7 +47,7 @@ export const FilterMultiSelect = <T extends number | string>({
 
   return (
     <Box data-cy={`${item.key}-formMultiSelect`}>
-      <FilterLabel labelKey={item.label} />
+      <FilterLabel id={titleId} labelKey={item.label} />
       <Autocomplete
         multiple
         options={options}
@@ -97,6 +98,7 @@ export const FilterMultiSelect = <T extends number | string>({
             slotProps={{
               htmlInput: {
                 ...params.inputProps,
+                "aria-labelledby": item.label ? titleId : undefined,
                 "data-cy": `${item.key}-formSelect`,
               },
             }}

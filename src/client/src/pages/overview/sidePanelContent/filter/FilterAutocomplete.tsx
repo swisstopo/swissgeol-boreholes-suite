@@ -1,4 +1,4 @@
-import { FC, KeyboardEvent, SyntheticEvent, useMemo } from "react";
+import { FC, KeyboardEvent, SyntheticEvent, useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Autocomplete, CircularProgress, TextField, Typography } from "@mui/material";
 import { useDebounce } from "@uidotdev/usehooks";
@@ -21,6 +21,7 @@ interface FilterAutocompleteProps {
 
 export const FilterAutocomplete: FC<FilterAutocompleteProps> = ({ item, filterValue, onUpdate, filterRequest }) => {
   const { t } = useTranslation();
+  const titleId = useId();
   const [inputValue, setInputValue] = useFilterText(filterValue, plainTextCodec);
 
   const debouncedForFetch = useDebounce(inputValue, 300);
@@ -63,7 +64,7 @@ export const FilterAutocomplete: FC<FilterAutocompleteProps> = ({ item, filterVa
 
   return (
     <>
-      <FilterLabel labelKey={item.label} />
+      <FilterLabel id={titleId} labelKey={item.label} />
       <Autocomplete
         freeSolo
         options={options}
@@ -95,6 +96,7 @@ export const FilterAutocomplete: FC<FilterAutocompleteProps> = ({ item, filterVa
             slotProps={{
               htmlInput: {
                 ...params.inputProps,
+                "aria-labelledby": item.label ? titleId : undefined,
                 "data-cy": `${item.key}-formInput`,
               },
               input: {

@@ -38,9 +38,11 @@ export const ListFilter: FC<ListFilterProps> = ({ inputConfig, stats }) => {
 
   return (
     <FormContainer>
-      {searchData?.map(filterItem => {
+      {searchData?.map((filterItem, index, items) => {
         const key = filterItem.key as FilterKey;
         const value = activeFilters?.[key];
+        // A field without a title of its own, the upper bound of a range, sits under the title of the field before it.
+        const rangeTitleKey = filterItem.label || items[index - 1]?.label;
 
         return (
           <Box key={filterItem.key}>
@@ -48,6 +50,7 @@ export const ListFilter: FC<ListFilterProps> = ({ inputConfig, stats }) => {
               {filterItem.type === "Input" && filterItem.isNumber && (
                 <FilterNumberField
                   item={filterItem}
+                  rangeTitleKey={rangeTitleKey}
                   filterValue={typeof value === "number" ? value : null}
                   onUpdate={value => updateChange(filterItem.key, value)}
                 />
@@ -63,6 +66,7 @@ export const ListFilter: FC<ListFilterProps> = ({ inputConfig, stats }) => {
               {filterItem.type === "Date" && (
                 <FilterDateField
                   item={filterItem}
+                  rangeTitleKey={rangeTitleKey}
                   filterValue={(value as string) ?? null}
                   onUpdate={value => updateChange(filterItem.key, value)}
                 />

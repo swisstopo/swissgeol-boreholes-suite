@@ -1,6 +1,6 @@
 ﻿// @vitest-environment jsdom
 import { FC, PropsWithChildren } from "react";
-import { act, cleanup, fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BoreholeUrlParamsProvider } from "../../boreholeUrlParamsProvider.tsx";
@@ -96,11 +96,30 @@ describe("active filter request", () => {
     cleanup();
   });
 
+  describe("for screen readers", () => {
+    it("names each range bound after its range", () => {
+      renderTotalDepthFilters();
+
+      expect(screen.getByLabelText("totalDepth from")).toBeDefined();
+      expect(screen.getByLabelText("totalDepth to")).toBeDefined();
+    });
+
+    it("names an option group after its title and marks the selected option as pressed", () => {
+      renderFilters(groundwaterFilter);
+      const group = screen.getByRole("group", { name: "hasGroundwater" });
+
+      fireEvent.click(within(group).getByRole("button", { name: "yes" }));
+
+      expect(within(group).getByRole("button", { name: "yes", pressed: true })).toBeDefined();
+      expect(within(group).getByRole("button", { name: "no", pressed: false })).toBeDefined();
+    });
+  });
+
   describe("from typing in the filter drawer", () => {
     // A date picker changes its value with every digit of the year typed.
     it("applies a date typed digit by digit", async () => {
       const request = renderFilters(restrictionUntilFilters);
-      const lowerBound = screen.getByPlaceholderText<HTMLInputElement>("afterDate");
+      const lowerBound = screen.getByLabelText<HTMLInputElement>("restrictionUntilFilterTitle afterDate");
 
       for (const value of ["0002-06-30", "0020-06-30", "0202-06-30", "2025-06-30"]) {
         fireEvent.change(lowerBound, { target: { value } });
@@ -111,7 +130,7 @@ describe("active filter request", () => {
 
     it("applies the date the field shows, however early its year", async () => {
       const request = renderFilters(restrictionUntilFilters);
-      const upperBound = screen.getByPlaceholderText<HTMLInputElement>("beforeDate");
+      const upperBound = screen.getByLabelText<HTMLInputElement>("restrictionUntilFilterTitle beforeDate");
 
       fireEvent.change(upperBound, { target: { value: "1750-01-01" } });
       fireEvent.blur(upperBound);
@@ -132,7 +151,7 @@ describe("active filter request", () => {
     it("ignores letters typed into a depth field", async () => {
       const request = renderTotalDepthFilters();
 
-      typeAndLeave(screen.getByPlaceholderText<HTMLInputElement>("from"), "12X");
+      typeAndLeave(screen.getByLabelText<HTMLInputElement>("totalDepth from"), "12X");
 
       await waitFor(() => expect(request.current.totalDepthMin).toBe(12));
     });
@@ -140,14 +159,14 @@ describe("active filter request", () => {
     it("reads a typed decimal comma as a decimal point and keeps the minus sign", async () => {
       const request = renderTotalDepthFilters();
 
-      typeAndLeave(screen.getByPlaceholderText<HTMLInputElement>("to"), "-1,5");
+      typeAndLeave(screen.getByLabelText<HTMLInputElement>("totalDepth to"), "-1,5");
 
       await waitFor(() => expect(request.current.totalDepthMax).toBe(-1.5));
     });
 
     it("shows thousands separators and applies the plain number", async () => {
       const request = renderTotalDepthFilters();
-      const lowerBound = screen.getByPlaceholderText<HTMLInputElement>("from");
+      const lowerBound = screen.getByLabelText<HTMLInputElement>("totalDepth from");
 
       typeAndLeave(lowerBound, "1250");
 
@@ -157,7 +176,7 @@ describe("active filter request", () => {
 
     it("keeps a number that is still being typed when the filter applies it", async () => {
       const request = renderTotalDepthFilters();
-      const lowerBound = screen.getByPlaceholderText<HTMLInputElement>("from");
+      const lowerBound = screen.getByLabelText<HTMLInputElement>("totalDepth from");
 
       type(lowerBound, "1.");
 
@@ -167,7 +186,7 @@ describe("active filter request", () => {
 
     it("applies no filter for a field holding only a minus sign", async () => {
       const request = renderTotalDepthFilters("?totalDepthMin=5");
-      const lowerBound = screen.getByPlaceholderText<HTMLInputElement>("from");
+      const lowerBound = screen.getByLabelText<HTMLInputElement>("totalDepth from");
 
       fireEvent.change(lowerBound, { target: { value: "" } });
       type(lowerBound, "-");
