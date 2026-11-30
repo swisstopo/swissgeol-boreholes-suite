@@ -22,7 +22,7 @@ const maxApiListLength = 100;
  * Parses a comma separated list the way `parseAsArrayOf` does, but drops a list the API would reject
  * and an empty one, which the filter drawer never produces.
  */
-export const parseAsApiList = <Item>(itemParser: SingleParser<Item>) => {
+const parseAsApiList = <Item>(itemParser: SingleParser<Item>) => {
   const listParser = parseAsArrayOf(itemParser);
   return createParser({
     parse: value => {
@@ -35,7 +35,7 @@ export const parseAsApiList = <Item>(itemParser: SingleParser<Item>) => {
 };
 
 /** Parses an ID the way `parseAsInteger` does, but drops one the API would reject. */
-export const parseAsApiInteger = createParser({
+const parseAsApiInteger = createParser({
   parse: value => {
     const integer = parseAsInteger.parse(value);
     return integer !== null && integer >= -apiIntegerLimit && integer < apiIntegerLimit ? integer : null;
@@ -54,7 +54,7 @@ const isFilterDate = (value: string) => {
  * Parses a date bound as the `yyyy-MM-dd` string the date picker produces. Unlike `parseAsIsoDate`, the value
  * stays a string, so the session can store it as it is and read it back.
  */
-export const parseAsFilterDate = createParser({
+const parseAsFilterDate = createParser({
   parse: value => (isFilterDate(value) ? value : null),
   serialize: value => value,
 });
