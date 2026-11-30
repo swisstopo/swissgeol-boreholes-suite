@@ -865,16 +865,8 @@ public class BoreholeExportControllerTest
         var type = expected!.GetType();
         Assert.AreEqual(type, actual!.GetType(), "Entity types do not match.");
 
-        // Select all properties with the attribute [IncludeInExport].
-        var properties = GetExportProperties(type);
-
-        foreach (var prop in properties)
+        foreach (var prop in GetComparedProperties(type, ignoreNonImportableProps))
         {
-            if (ignoreNonImportableProps && new string[] { "Created", "Updated", "Id", "BoreholeId", "StratigraphyId", "LithologyId", "LithostratigraphyId", "CompletionId", "ChronostratigraphyId", "CasingId", "LogRunId" }.Contains(prop.Name))
-            {
-                continue;
-            }
-
             var expectedValue = prop.GetValue(expected);
             var actualValue = prop.GetValue(actual);
 
@@ -885,6 +877,12 @@ public class BoreholeExportControllerTest
     private static IEnumerable<PropertyInfo> GetExportProperties(Type type)
     {
         return type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.GetCustomAttribute<Json.IncludeInExportAttribute>() != null);
+    }
+
+    private static IEnumerable<PropertyInfo> GetComparedProperties(Type type, bool ignoreNonImportableProps)
+    {
+        string[] nonImportableProps = ["Created", "Updated", "Id", "BoreholeId", "StratigraphyId", "LithologyId", "LithostratigraphyId", "CompletionId", "ChronostratigraphyId", "CasingId", "LogRunId"];
+        return GetExportProperties(type).Where(p => !ignoreNonImportableProps || !nonImportableProps.Contains(p.Name));
     }
 
     private static void AssertPropertyEqual(PropertyInfo prop, object? expectedValue, object? actualValue, ISet<object?> visited, bool ignoreNonImportableProps = false)
@@ -1066,25 +1064,71 @@ public class BoreholeExportControllerTest
 
     private static void ReorderBoreholeForComparison(Borehole borehole)
     {
-        borehole.Observations = borehole.Observations?.Where(o => o.Type != ObservationType.None).OrderBy(o => o.Type).ToList();
-        borehole.Completions = borehole.Completions?.OrderBy(o => o.Name).ToList();
+        borehole.Observations = borehole.Observations?.Where(o => o.Type != ObservationType.None).ToList();
 
-        // The database returns the identifier rows in no particular order, and the order can differ between two reads.
-        borehole.BoreholeCodelists = borehole.BoreholeCodelists?.OrderBy(c => c.CodelistId).ThenBy(c => c.Value).ToList();
+        // The database returns child rows in no particular order, and the order can differ between two reads.
+        SortExportedCollections(borehole, new HashSet<object>(ReferenceEqualityComparer.Instance));
+    }
 
-        foreach (var completion in borehole.Completions ?? [])
+    private static void SortExportedCollections(object entity, ISet<object> visited)
+    {
+        if (!visited.Add(entity)) return;
+
+        foreach (var prop in GetExportProperties(entity.GetType()))
         {
-            completion.Casings = completion.Casings?.OrderBy(c => c.Name).ToList();
-        }
+            var value = prop.GetValue(entity);
+            if (value == null || value is string) continue;
 
-        foreach (var logRun in borehole.LogRuns ?? [])
-        {
-            foreach (var logFiles in logRun.LogFiles ?? [])
+            if (IsCollectionType(prop.PropertyType))
             {
-                logFiles.ToolTypeCodelistIds = logFiles.ToolTypeCodelistIds.OrderBy(lf => lf).ToList();
+                var sortedItems = SortByContent((System.Collections.IEnumerable)value, prop.PropertyType);
+                prop.SetValue(entity, sortedItems);
+                foreach (var item in sortedItems.Cast<object?>().Where(item => item != null && IsComplexType(item.GetType())))
+                {
+                    SortExportedCollections(item!, visited);
+                }
+            }
+            else if (IsComplexType(value.GetType()))
+            {
+                SortExportedCollections(value, visited);
             }
         }
     }
+
+    private static System.Collections.IList SortByContent(System.Collections.IEnumerable items, Type collectionType)
+    {
+        var elementType = collectionType.GetGenericArguments().Single();
+        var sortedItems = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(elementType))!;
+        foreach (var item in items.Cast<object?>().OrderBy(GetSortKey, StringComparer.Ordinal))
+        {
+            sortedItems.Add(item);
+        }
+
+        return sortedItems;
+    }
+
+    // The key joins the item's exported scalar values. It leaves out ids and change tracking, which differ after a reimport,
+    // so a borehole and its reimported copy list their children in the same order.
+    private static string GetSortKey(object? item)
+    {
+        if (item == null || !IsComplexType(item.GetType()))
+        {
+            return FormatSortKeyValue(item);
+        }
+
+        var scalarValues = GetComparedProperties(item.GetType(), ignoreNonImportableProps: true)
+            .Where(p => !IsCollectionType(p.PropertyType) && !IsComplexType(p.PropertyType))
+            .Select(p => FormatSortKeyValue(p.GetValue(item)));
+        return string.Join('\u001F', scalarValues);
+    }
+
+    // Dates are formatted like AssertDateTimeEqual compares them.
+    private static string FormatSortKeyValue(object? value) => value switch
+    {
+        null => string.Empty,
+        DateTime dateTime => dateTime.ToUniversalTime().ToString(CultureInfo.InvariantCulture),
+        _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty,
+    };
 
     private async Task<Borehole> ExportSingleBoreholeAsync(int boreholeId)
     {
