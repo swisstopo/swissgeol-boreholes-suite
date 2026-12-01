@@ -4,7 +4,7 @@ import { SearchData } from "./filterData/filterInterfaces.ts";
 import { FilterLabel } from "./FilterLabel.tsx";
 import { hasNoMatches } from "./filterUtils.ts";
 
-export interface FilterButtonOption {
+interface FilterButtonOption {
   key: string | number;
   label: string;
   isSelected: boolean;
