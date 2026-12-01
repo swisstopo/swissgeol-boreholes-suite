@@ -49,7 +49,6 @@ export const FilterBooleanButtons: FC<FilterBooleanButtonsProps> = ({
   return (
     <FilterButtonGroup
       item={item}
-      selectedVariant="outlined"
       options={options.map(option => ({
         key: option.key,
         label: t(option.labelKey),

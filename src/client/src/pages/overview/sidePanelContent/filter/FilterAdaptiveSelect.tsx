@@ -41,7 +41,6 @@ export const FilterAdaptiveSelect = <T extends number | string>({
   return (
     <FilterButtonGroup
       item={item}
-      selectedVariant="contained"
       options={options.map(option => ({
         key: option.key,
         label: option.label,

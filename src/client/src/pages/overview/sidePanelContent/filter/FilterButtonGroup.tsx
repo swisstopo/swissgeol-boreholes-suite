@@ -15,11 +15,10 @@ export interface FilterButtonOption {
 interface FilterButtonGroupProps {
   item: SearchData;
   options: FilterButtonOption[];
-  selectedVariant: "contained" | "outlined";
 }
 
 /** The options of a filter as a row of toggle buttons, each with its number of matching boreholes once known. */
-export const FilterButtonGroup: FC<FilterButtonGroupProps> = ({ item, options, selectedVariant }) => {
+export const FilterButtonGroup: FC<FilterButtonGroupProps> = ({ item, options }) => {
   const titleId = useId();
   return (
     <Box
@@ -34,7 +33,7 @@ export const FilterButtonGroup: FC<FilterButtonGroupProps> = ({ item, options, s
           <Button
             key={String(option.key)}
             size="small"
-            variant={option.isSelected ? selectedVariant : "outlined"}
+            variant="outlined"
             className={option.isSelected ? "selected" : undefined}
             aria-pressed={option.isSelected}
             onClick={option.onClick}
