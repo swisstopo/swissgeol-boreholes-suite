@@ -44,8 +44,8 @@ const groundwaterFilter: FilterInputConfig = {
   searchData: boreholeSearchData.filter(item => item.key === "hasGroundwater"),
 };
 
-// Renders fields of the filter drawer next to the request they produce.
-const renderFilters = (inputConfig: FilterInputConfig, searchParams = "") => {
+// Renders fields of the filter drawer next to whatever the hook under test reads.
+const filterDrawerWrapper = (inputConfig: FilterInputConfig, searchParams = ""): FC<PropsWithChildren> => {
   const UrlParams = urlParamsWrapper(searchParams);
   const Wrapper: FC<PropsWithChildren> = ({ children }) => (
     <UrlParams>
@@ -53,8 +53,12 @@ const renderFilters = (inputConfig: FilterInputConfig, searchParams = "") => {
       {children}
     </UrlParams>
   );
-  return renderHook(() => useActiveFilterRequest(), { wrapper: Wrapper }).result;
+  return Wrapper;
 };
+
+// Renders fields of the filter drawer next to the request they produce.
+const renderFilters = (inputConfig: FilterInputConfig, searchParams = "") =>
+  renderHook(() => useActiveFilterRequest(), { wrapper: filterDrawerWrapper(inputConfig, searchParams) }).result;
 
 const renderTotalDepthFilters = (searchParams = "") => renderFilters(totalDepthFilters, searchParams);
 
@@ -136,6 +140,32 @@ describe("active filter request", () => {
       fireEvent.blur(upperBound);
 
       await waitFor(() => expect(request.current.restrictionUntilTo).toBe("1750-01-01"));
+    });
+
+    it("sends no date the API cannot read, such as one with a five-digit year", async () => {
+      const request = renderFilters(restrictionUntilFilters);
+      const lowerBound = screen.getByLabelText<HTMLInputElement>("restrictionUntilFilterTitle afterDate");
+
+      fireEvent.change(lowerBound, { target: { value: "2025-06-30" } });
+      fireEvent.blur(lowerBound);
+      await waitFor(() => expect(request.current.restrictionUntilFrom).toBe("2025-06-30"));
+
+      fireEvent.change(lowerBound, { target: { value: "20255-06-30" } });
+      fireEvent.blur(lowerBound);
+      await waitFor(() => expect(request.current.restrictionUntilFrom).toBeUndefined());
+    });
+
+    it("clears the typed text when the filters are reset elsewhere", async () => {
+      const urlParams = renderHook(() => useBoreholeUrlParams(), {
+        wrapper: filterDrawerWrapper(totalDepthFilters),
+      }).result;
+      const lowerBound = screen.getByLabelText<HTMLInputElement>("totalDepth from");
+      typeAndLeave(lowerBound, "12");
+      await waitFor(() => expect(urlParams.current.activeFilters.totalDepthMin).toBe(12));
+
+      act(() => urlParams.current.resetFilter());
+
+      await waitFor(() => expect(lowerBound.value).toBe(""));
     });
 
     it("applies a yes or no option and clears it on a second click", async () => {

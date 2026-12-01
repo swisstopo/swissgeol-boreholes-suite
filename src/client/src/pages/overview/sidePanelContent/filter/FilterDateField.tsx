@@ -1,7 +1,8 @@
 ﻿import { FC } from "react";
+import { isFilterDate } from "../../filterParsers.ts";
 import { DelayedFilterField, DelayedFilterInput } from "./DelayedFilterField.tsx";
 import { SearchData } from "./filterData/filterInterfaces.ts";
-import { plainTextCodec } from "./useFilterText.ts";
+import { FilterTextCodec } from "./useFilterText.ts";
 
 interface FilterDateFieldProps {
   item: SearchData;
@@ -9,6 +10,12 @@ interface FilterDateFieldProps {
   filterValue: string | null;
   onUpdate: (value: string | null) => void;
 }
+
+// Some browsers let a year run past four digits, which the API cannot read; such a date applies no filter.
+const dateCodec: FilterTextCodec<string> = {
+  toValue: text => (isFilterDate(text) ? text : null),
+  toText: value => value ?? "",
+};
 
 const dateInput: DelayedFilterInput = {
   type: "date",
@@ -23,7 +30,7 @@ export const FilterDateField: FC<FilterDateFieldProps> = ({ item, rangeTitleKey,
     rangeTitleKey={rangeTitleKey}
     filterValue={filterValue}
     onUpdate={onUpdate}
-    codec={plainTextCodec}
+    codec={dateCodec}
     input={dateInput}
   />
 );

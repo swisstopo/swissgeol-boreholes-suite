@@ -44,8 +44,11 @@ const parseAsApiInteger = createParser({
   eq: parseAsInteger.eq,
 });
 
-// Dates start at year 1 in the date picker and in the API, which rejects the whole request for year 0.
-const isFilterDate = (value: string) => {
+/**
+ * Whether the API can read a date bound: a real calendar date as `yyyy-MM-dd`, with a year from 1 to 9999.
+ * The API rejects the whole request for any other date.
+ */
+export const isFilterDate = (value: string) => {
   const date = parseAsIsoDate.parse(value);
   return date !== null && parseAsIsoDate.serialize(date) === value && date.getUTCFullYear() > 0;
 };
