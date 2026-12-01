@@ -1,8 +1,10 @@
-import { HTMLAttributes, KeyboardEvent, SyntheticEvent, useMemo } from "react";
+import { HTMLAttributes, KeyboardEvent, SyntheticEvent, useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Autocomplete, Box, Chip, TextField, Typography } from "@mui/material";
 import { CircleX } from "lucide-react";
 import { SearchData } from "./filterData/filterInterfaces.ts";
+import { FilterLabel } from "./FilterLabel.tsx";
+import { countOf, hasNoMatches } from "./filterUtils.ts";
 
 export interface FilterMultiSelectOption<K extends number | string = number> {
   key: K;
@@ -25,7 +27,7 @@ export const FilterMultiSelect = <T extends number | string>({
   counts,
 }: FilterMultiSelectProps<T>) => {
   const { t } = useTranslation();
-  const hasCounts = counts !== undefined;
+  const titleId = useId();
 
   const selectedOptions = useMemo(
     () => (filterValue ?? []).map(id => options.find(o => o.key === id) ?? { key: id, label: String(id) }),
@@ -45,11 +47,7 @@ export const FilterMultiSelect = <T extends number | string>({
 
   return (
     <Box data-cy={`${item.key}-formMultiSelect`}>
-      {item.label ? (
-        <Typography variant="body2" sx={{ mb: 0.5 }}>
-          {t(item.label)}
-        </Typography>
-      ) : null}
+      <FilterLabel id={titleId} labelKey={item.label} />
       <Autocomplete
         multiple
         options={options}
@@ -58,23 +56,20 @@ export const FilterMultiSelect = <T extends number | string>({
         onKeyDown={handleKeyDown}
         isOptionEqualToValue={(option, value) => option.key === value.key}
         getOptionLabel={option => option.label}
-        getOptionDisabled={option => {
-          if (!hasCounts) return false;
-          if (filterValue?.includes(option.key)) return false;
-          const count = counts?.[option.key] ?? 0;
-          return count < 1;
-        }}
+        getOptionDisabled={option =>
+          hasNoMatches(countOf(counts, option.key), filterValue?.includes(option.key) ?? false)
+        }
         renderOption={(props: HTMLAttributes<HTMLLIElement> & { key: string }, option) => {
           const { key, ...rest } = props;
-          const count = counts?.[option.key] ?? 0;
+          const count = countOf(counts, option.key);
           return (
             <li key={key} {...rest} data-cy={`${item.key}-option-${option.key}`}>
               <span style={{ flex: 1 }}>{option.label}</span>
-              {hasCounts ? (
+              {count === undefined ? null : (
                 <Typography component="span" variant="caption" color="text.secondary">
                   ({count})
                 </Typography>
-              ) : null}
+              )}
             </li>
           );
         }}
@@ -103,6 +98,7 @@ export const FilterMultiSelect = <T extends number | string>({
             slotProps={{
               htmlInput: {
                 ...params.inputProps,
+                "aria-labelledby": item.label ? titleId : undefined,
                 "data-cy": `${item.key}-formSelect`,
               },
             }}

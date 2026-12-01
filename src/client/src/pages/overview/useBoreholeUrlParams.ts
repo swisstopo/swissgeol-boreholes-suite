@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef } from "react";
 import {
-  parseAsArrayOf,
   parseAsBoolean,
   parseAsFloat,
   parseAsInteger,
@@ -15,7 +14,8 @@ import {
   LegendThemeKey,
   legendThemeKeys,
 } from "../../components/map/legend/legendThemes.ts";
-import { parseAsPolygon, PolygonVertices } from "./polygonFilter.ts";
+import { FilterKey, filterParsers, readFilterValuesFromSession } from "./filterParsers.ts";
+import { PolygonVertices } from "./polygonFilter.ts";
 import { SessionKeys } from "./SessionKey.ts";
 import { nullableBooleanFilterKeys } from "./sidePanelContent/filter/filterUtils.ts";
 
@@ -45,45 +45,6 @@ const legendParsers = {
 };
 
 type LegendKey = keyof typeof legendParsers;
-
-// Filter fields
-export const filterParsers = {
-  originalName: parseAsString,
-  projectName: parseAsString,
-  name: parseAsString,
-  statusId: parseAsArrayOf(parseAsInteger),
-  typeId: parseAsArrayOf(parseAsInteger),
-  purposeId: parseAsArrayOf(parseAsInteger),
-  workgroupId: parseAsArrayOf(parseAsInteger),
-  restrictionId: parseAsArrayOf(parseAsInteger),
-  canton: parseAsArrayOf(parseAsString),
-  municipality: parseAsArrayOf(parseAsString),
-  logToolTypeId: parseAsArrayOf(parseAsInteger),
-  sourceTypeId: parseAsArrayOf(parseAsInteger),
-  identifierTypeId: parseAsArrayOf(parseAsInteger),
-  identifierValue: parseAsString,
-  restrictionUntilFrom: parseAsString,
-  restrictionUntilTo: parseAsString,
-  totalDepthMin: parseAsFloat,
-  totalDepthMax: parseAsFloat,
-  topBedrockFreshMdMin: parseAsFloat,
-  topBedrockFreshMdMax: parseAsFloat,
-  topBedrockWeatheredMdMin: parseAsFloat,
-  topBedrockWeatheredMdMax: parseAsFloat,
-  nationalInterest: parseAsStringLiteral(["true", "false", "null"] as const),
-  coreRepositoryStored: parseAsStringLiteral(["true", "false", "null"] as const),
-  topBedrockIntersected: parseAsStringLiteral(["true", "false", "null"] as const),
-  hasGroundwater: parseAsStringLiteral(["true", "false", "null"] as const),
-  hasGeometry: parseAsStringLiteral(["true", "false", "null"] as const),
-  hasLogs: parseAsStringLiteral(["true", "false", "null"] as const),
-  hasProfiles: parseAsStringLiteral(["true", "false", "null"] as const),
-  hasPhotos: parseAsStringLiteral(["true", "false", "null"] as const),
-  hasDocuments: parseAsStringLiteral(["true", "false", "null"] as const),
-  workflowStatus: parseAsArrayOf(parseAsString),
-  polygon: parseAsPolygon,
-};
-
-export type FilterKey = keyof typeof filterParsers;
 
 const allParsers = { ...filterParsers, ...tableParsers, ...mapParsers, ...legendParsers };
 
@@ -227,14 +188,7 @@ export const useBoreholeUrlParamsState = () => {
     if (hasUrlFilter) {
       return;
     }
-    const updates: Record<string, unknown> = {};
-    (Object.keys(filterParsers) as Array<FilterKey>).forEach(key => {
-      const raw = sessionStorage.getItem(SessionKeys[key as keyof typeof SessionKeys]);
-      if (raw !== null) {
-        const parsed = filterParsers[key].parse(raw);
-        if (parsed !== null) updates[key] = parsed;
-      }
-    });
+    const updates = readFilterValuesFromSession();
     if (Object.keys(updates).length > 0) {
       await setQueryState(updates);
     }

@@ -1,5 +1,5 @@
 ﻿import { beforeEach, describe, expect, it, vi } from "vitest";
-import { filterParsers } from "../../useBoreholeUrlParams";
+import { filterParsers } from "../../filterParsers.ts";
 import { buildFilterChipDescriptors, FilterFieldMetaData, type ChipDescriptorInputs } from "./filterChipDescriptors";
 
 const mockTranslationFunction = ((key: string) => {
