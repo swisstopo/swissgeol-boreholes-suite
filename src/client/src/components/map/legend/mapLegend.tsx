@@ -5,6 +5,7 @@ import { keyframes } from "@mui/material/styles";
 import { SystemStyleObject } from "@mui/system";
 import { ArrowRightLeft, ChevronUp, Lightbulb } from "lucide-react";
 import { theme } from "../../../AppTheme.ts";
+import { ContentSegmentControl } from "./contentSegmentControl.tsx";
 import { LegendSymbolIcon } from "./legendSymbolIcon.tsx";
 import { LegendTheme } from "./legendThemes.ts";
 import { useLegendExpanded } from "./useLegendExpanded.ts";
@@ -104,9 +105,15 @@ const entryListSx: SystemStyleObject<Theme> = {
 
 const entrySx: SystemStyleObject<Theme> = { alignItems: "center", gap: 0.625, whiteSpace: "nowrap" };
 
+const contentSegmentsSx: SystemStyleObject<Theme> = {
+  flexShrink: 0,
+  padding: theme.spacing(1.25, 1.5, 0.25),
+  ...fadeInSx("0.3s"),
+};
+
 /**
- * Explains the symbols on the map for the active legend theme, lets the user switch the theme and highlight the
- * boreholes on the map.
+ * Explains the symbols on the map for the active legend theme, lets the user switch the theme, choose the attachments
+ * of the contents theme and highlight the boreholes on the map.
  */
 export const MapLegend: FC<MapLegendProps> = ({ legendTheme, onSwitchTheme, onHighlightBoreholes }) => {
   const { t } = useTranslation();
@@ -159,6 +166,11 @@ export const MapLegend: FC<MapLegendProps> = ({ legendTheme, onSwitchTheme, onHi
       </Stack>
       <Box inert={!expanded} sx={collapsibleSx(expanded)}>
         <Box sx={collapsibleContentSx}>
+          {legendTheme.key === "contents" && (
+            <Box sx={contentSegmentsSx}>
+              <ContentSegmentControl />
+            </Box>
+          )}
           <Box key={legendTheme.key} component="ul" sx={entryListSx}>
             {legendTheme.entries.map((entry, index) => (
               <Fragment key={entry.key}>
