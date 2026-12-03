@@ -5,8 +5,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { fetchApiV2WithApiError } from "../../../../api/fetchApiV2.ts";
-import { identifierSearchData } from "./filterData/identifierSearchData.ts";
 import { FilterAutocomplete } from "./FilterAutocomplete.tsx";
+import { identifierSearchData } from "./filterData/identifierSearchData.ts";
 
 vi.mock("../../../../api/fetchApiV2.ts", () => ({
   fetchApiV2Base: vi.fn(),
