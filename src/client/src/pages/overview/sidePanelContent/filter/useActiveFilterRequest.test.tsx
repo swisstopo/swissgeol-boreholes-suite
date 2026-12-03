@@ -86,7 +86,7 @@ const renderRestoredFilterRequest = async () => {
     wrapper: urlParamsWrapper(""),
   });
   await act(async () => {
-    await result.current.urlParams.restoreFilterParamsFromSession();
+    await result.current.urlParams.restoreParamsFromSession();
   });
   return result.current.request;
 };

@@ -13,18 +13,19 @@ const badgeBoreholeIds = [1_000_008, 1_000_047];
 const getMap = (win: Window) => (win as WindowWithMaps).olMap!;
 
 // The OpenLayers objects come from the application's bundle, so they are not instances of the classes imported here.
-const findBadge = (win: Window) => {
+const getDrawnLocations = (win: Window) => {
   const pointLayer = getMap(win)
     .getLayers()
     .getArray()
     .find(layer => layer.get("name") === "points") as VectorLayer<VectorSource<Feature>> | undefined;
-  const badge = pointLayer
-    ?.getSource()
-    ?.getFeatures()
-    .find(feature => {
-      const boreholes = feature.get("features") as Feature[] | undefined;
-      return boreholes?.some(borehole => badgeBoreholeIds.includes(borehole.get("id") as number));
-    });
+  return pointLayer?.getSource()?.getFeatures() ?? [];
+};
+
+const findBadge = (win: Window) => {
+  const badge = getDrawnLocations(win).find(feature => {
+    const boreholes = feature.get("features") as Feature[] | undefined;
+    return boreholes?.some(borehole => badgeBoreholeIds.includes(borehole.get("id") as number));
+  });
   if (!badge) return undefined;
   return {
     coordinates: (badge.getGeometry() as Point).getCoordinates(),
@@ -84,6 +85,65 @@ describe("Map tests", () => {
       cy.get("@mapCenter").then(mapCenter => {
         expect(mapCenter).to.deep.equal(resetMapCenter);
       });
+    });
+  });
+
+  it("keeps the view of the filtered boreholes after a reload", () => {
+    const mapView = (win: Window) => (win as WindowWithMaps).olMap?.getView();
+
+    loginAsEditor();
+    cy.wait("@borehole_filter_map");
+    // The map zooms to the boreholes right before it draws them, which would replace the view set below.
+    cy.window().should(win => expect(getDrawnLocations(win)).to.not.be.empty);
+
+    // Leaving the overview saves the zoomed view in the session, and returning restores it.
+    cy.window().then(win => {
+      mapView(win)?.setCenter([2_600_000, 1_200_000]);
+      mapView(win)?.setResolution(5);
+    });
+    cy.location("search").should("contain", "mapCenterX=2600000");
+    cy.dataCy("settings-button").click();
+    returnToOverview();
+    cy.location("search").should("contain", "mapCenterX=2600000");
+
+    // The filter makes the map zoom to the filtered boreholes, and the URL follows the map.
+    cy.dataCy("show-filter-button").click();
+    cy.contains("Workflow status").click();
+    cy.dataCy("workflow-status-button-Draft").click();
+    cy.location("search").should("contain", "workflowStatus=Draft").and("not.contain", "mapCenterX=2600000");
+
+    // The reload shows the map without the filter panel. Closing it first makes the map as wide as after the reload,
+    // which OpenLayers takes into account when it keeps the view within Switzerland.
+    cy.window()
+      .then(win => getMap(win).getSize()![0])
+      .as("widthWithPanel");
+    cy.dataCy("show-filter-button").click();
+    cy.get<number>("@widthWithPanel").then(widthWithPanel => {
+      cy.window().should(win => expect(getMap(win).getSize()![0]).to.be.greaterThan(widthWithPanel));
+    });
+    cy.window().should(win => {
+      const urlParams = new URLSearchParams(win.location.search);
+      expect([Number(urlParams.get("mapCenterX")), Number(urlParams.get("mapCenterY"))]).to.deep.equal(
+        mapView(win)?.getCenter(),
+      );
+    });
+    cy.window()
+      .then(win => mapView(win)?.getResolution())
+      .as("filteredResolution");
+    cy.window()
+      .then(win => mapView(win)?.getCenter())
+      .as("filteredCenter");
+
+    cy.intercept({ method: "POST", pathname: "/api/v2/borehole/filter/map" }).as("map_after_reload");
+    cy.reload();
+    cy.wait("@map_after_reload");
+    cy.location("search").should("contain", "workflowStatus=Draft");
+
+    cy.get<number>("@filteredResolution").then(resolution => {
+      cy.window().should(win => expect(mapView(win)?.getResolution()).to.equal(resolution));
+    });
+    cy.get<number[]>("@filteredCenter").then(center => {
+      cy.window().should(win => expect(mapView(win)?.getCenter()).to.deep.equal(center));
     });
   });
 

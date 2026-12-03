@@ -25,7 +25,6 @@ import {
   toOlPolygon,
   toPolygonVertices,
 } from "../../pages/overview/polygonFilter.ts";
-import { SessionKeys } from "../../pages/overview/SessionKey";
 import { BasemapContext } from "../basemapSelector/basemapContext";
 import { swissExtent, updateBasemap } from "../basemapSelector/basemaps";
 import { BasemapSelector } from "../basemapSelector/basemapSelector";
@@ -134,6 +133,7 @@ export const MapComponent: FC<MapComponentProps> = ({
   displayErrorMessage,
   mapResolution,
   mapCenter,
+  onViewChange,
   isLoading,
   legendTheme,
   onSwitchLegendTheme,
@@ -165,6 +165,8 @@ export const MapComponent: FC<MapComponentProps> = ({
   const displayedBasemapRef = useRef<string | null>(null);
   const prevHighlightedRef = useRef<number[]>(highlighted);
   const isInitialGeoJsonRef = useRef(true);
+  // Read from the props at mount only: once the map settles, it writes its own center to the URL.
+  const opensAtGivenCenterRef = useRef(mapCenter !== null);
   // Set together with the popover state, so OL event handlers see a change before React commits it.
   const popoverRef = useRef<BoreholePopoverState | null>(null);
   const highlightsRef = useRef(noBoreholeHighlights);
@@ -181,6 +183,7 @@ export const MapComponent: FC<MapComponentProps> = ({
     setFilterPolygon,
     setPolygonSelectionEnabled,
     displayErrorMessage,
+    onViewChange,
     t,
   });
 
@@ -195,6 +198,7 @@ export const MapComponent: FC<MapComponentProps> = ({
       setFilterPolygon,
       setPolygonSelectionEnabled,
       displayErrorMessage,
+      onViewChange,
       t,
     };
   });
@@ -387,6 +391,23 @@ export const MapComponent: FC<MapComponentProps> = ({
       if (map.getView().getResolution() !== groupedResolutionRef.current) regroupLocations();
     });
 
+    // A resize of the map, for example while a panel opens, ends a move in every frame of its animation, mostly
+    // without changing the view. Only changes are reported, since each report updates the URL state of the overview.
+    let reportedView: { center: [number, number]; resolution: number } | null = null;
+    map.on("moveend", () => {
+      const view = map.getView();
+      const center = view.getCenter();
+      const resolution = view.getResolution();
+      if (!center || resolution === undefined) return;
+      const isReported =
+        reportedView?.resolution === resolution &&
+        reportedView.center[0] === center[0] &&
+        reportedView.center[1] === center[1];
+      if (isReported) return;
+      reportedView = { center: [center[0], center[1]], resolution };
+      callbacksRef.current.onViewChange(reportedView.center, resolution);
+    });
+
     // The overlay stops events, so clicks in the pinned popover do not reach the map.
     const popoverOverlay = new Overlay({ element: popoverElementRef.current ?? undefined });
     popoverOverlayRef.current = popoverOverlay;
@@ -478,17 +499,7 @@ export const MapComponent: FC<MapComponentProps> = ({
 
     drawRef.current = draw;
 
-    // Cleanup on unmount: persist map state to sessionStorage.
     return () => {
-      const center = map.getView().getCenter();
-      const resolution = map.getView().getResolution();
-      if (center) {
-        sessionStorage.setItem(SessionKeys.mapCenterX, String(center[0]));
-        sessionStorage.setItem(SessionKeys.mapCenterY, String(center[1]));
-      }
-      if (resolution !== undefined) {
-        sessionStorage.setItem(SessionKeys.mapResolution, String(resolution));
-      }
       stopPulseRef.current?.();
       map.setTarget(undefined);
     };
@@ -564,7 +575,7 @@ export const MapComponent: FC<MapComponentProps> = ({
     const extent = points.getFeatures().length > 0 ? points.getExtent() : null;
     const isInitialLoad = isInitialGeoJsonRef.current;
     isInitialGeoJsonRef.current = false;
-    const shouldSkipFit = isInitialLoad && mapCenter != null;
+    const shouldSkipFit = isInitialLoad && opensAtGivenCenterRef.current;
     if (!shouldSkipFit && map && extent) {
       map.getView().fit(extent, {
         size: map.getSize(),
@@ -573,8 +584,7 @@ export const MapComponent: FC<MapComponentProps> = ({
     }
     // After the fit, so the badges take in what they touch at the resolution the map shows.
     regroupLocations();
-    // Only re-run when geoJson changes. mapCenter is intentionally read only
-    // on first load (via isInitialGeoJsonRef guard). Other deps accessed via refs.
+    // Only re-run when geoJson changes. Other deps accessed via refs.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [geoJson]);
 

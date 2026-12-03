@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef } from "react";
+import { createContext, useCallback, useContext } from "react";
 import {
   parseAsBoolean,
   parseAsFloat,
@@ -14,7 +14,7 @@ import {
   LegendThemeKey,
   legendThemeKeys,
 } from "../../components/map/legend/legendThemes.ts";
-import { FilterKey, filterParsers, readFilterValuesFromSession } from "./filterParsers.ts";
+import { FilterKey, filterParsers } from "./filterParsers.ts";
 import { PolygonVertices } from "./polygonFilter.ts";
 import { SessionKeys } from "./SessionKey.ts";
 import { nullableBooleanFilterKeys } from "./sidePanelContent/filter/filterUtils.ts";
@@ -44,12 +44,60 @@ const legendParsers = {
   legendExpanded: parseAsBoolean.withDefault(true),
 };
 
-type LegendKey = keyof typeof legendParsers;
+// The params every consumer of the overview reads from one URL state, see BoreholeUrlParamsProvider.
+const sharedParsers = { ...filterParsers, ...tableParsers, ...legendParsers };
 
-const allParsers = { ...filterParsers, ...tableParsers, ...mapParsers, ...legendParsers };
+const allParsers = { ...sharedParsers, ...mapParsers };
+
+type OverviewParamKey = keyof typeof allParsers;
+
+const overviewParamKeys = Object.keys(allParsers) as OverviewParamKey[];
+const sharedParamKeys = Object.keys(sharedParsers) as (keyof typeof sharedParsers)[];
+const mapParamKeys = Object.keys(mapParsers) as (keyof typeof mapParsers)[];
+
+// A URL with any overview param describes the whole overview, a missing param means its default.
+const hasOverviewParamsInUrl = () => {
+  const urlParams = new URLSearchParams(globalThis.location.search);
+  return overviewParamKeys.some(key => urlParams.has(key));
+};
+
+/**
+ * Keeps the overview params of the URL in the session, so returning to the overview from another page restores them.
+ * The overview's URL adapter calls it right before every URL update, so the session follows the URL even when React
+ * has not rendered the update yet: nuqs renders URL updates in transitions, which can still be pending when the
+ * overview is left. Updates while another page is shown are left out.
+ */
+export const saveOverviewParamsInSession = (search: URLSearchParams) => {
+  if (globalThis.location.pathname !== overviewPathname) return search;
+  overviewParamKeys.forEach(key => {
+    const value = search.get(key);
+    if (value === null) {
+      sessionStorage.removeItem(SessionKeys[key]);
+    } else {
+      sessionStorage.setItem(SessionKeys[key], value);
+    }
+  });
+  return search;
+};
+
+const readParamsFromSession = (keys: readonly OverviewParamKey[]) => {
+  const values: Record<string, unknown> = {};
+  keys.forEach(key => {
+    // Checked before parsing: the boolean parser reads any string, even an empty one, as a value.
+    const sessionValue = sessionStorage.getItem(SessionKeys[key]);
+    if (sessionValue === null) return;
+    const parsed = allParsers[key].parse(sessionValue);
+    if (parsed !== null) values[key] = parsed;
+  });
+  return values;
+};
 
 export const useBoreholeUrlParamsState = () => {
-  const [queryState, setQueryState] = useQueryStates(allParsers);
+  const [queryState, setQueryState] = useQueryStates(sharedParsers);
+  // The map view has a URL state of its own. The map writes it whenever it comes to rest, often right after a filter
+  // changed. nuqs renders URL updates in transitions, and an update of a URL state while such a transition is pending
+  // rebuilds that state from the URL before it: in a shared state, the filter value set just before was lost.
+  const [mapView, setMapViewParams] = useQueryStates(mapParsers);
   const filterState = Object.fromEntries((Object.keys(filterParsers) as FilterKey[]).map(k => [k, queryState[k]])) as {
     [K in FilterKey]: (typeof queryState)[K];
   };
@@ -57,29 +105,6 @@ export const useBoreholeUrlParamsState = () => {
   const tableState = Object.fromEntries(
     (Object.keys(tableParsers) as (keyof typeof tableParsers)[]).map(k => [k, queryState[k]]),
   ) as { [K in keyof typeof tableParsers]: (typeof queryState)[K] };
-  const legendState = {
-    legend: queryState.legend,
-    legendContent: queryState.legendContent,
-    legendExpanded: queryState.legendExpanded,
-  };
-
-  // Keep refs always pointing to the latest values so cleanup functions
-  // (called on unmount) never close over stale state.
-  const filterStateRef = useRef(filterState);
-  const tableStateRef = useRef(tableState);
-  const legendStateRef = useRef(legendState);
-
-  // No dependency array: both objects are rebuilt every render, so a dependency list would
-  // never skip an update anyway.
-  useEffect(() => {
-    // Navigating away makes nuqs drop its pending URL updates and re-render with the last flushed
-    // URL, before the overview unmounts. That render must not replace the state persisted on
-    // unmount. The router location still reads "/" during that render, so the browser URL decides.
-    if (globalThis.location.pathname !== overviewPathname) return;
-    filterStateRef.current = filterState;
-    tableStateRef.current = tableState;
-    legendStateRef.current = legendState;
-  });
 
   // Encodes a filter value into the form `setQueryState` expects, with the special-cases for
   // booleans and nullable-boolean keys.
@@ -121,15 +146,18 @@ export const useBoreholeUrlParamsState = () => {
   );
 
   const mapCenter: [number, number] | null =
-    queryState.mapCenterX !== null && queryState.mapCenterY !== null
-      ? [queryState.mapCenterX, queryState.mapCenterY]
-      : null;
+    mapView.mapCenterX !== null && mapView.mapCenterY !== null ? [mapView.mapCenterX, mapView.mapCenterY] : null;
 
-  const setMapCenter = (center: [number, number] | null) => {
-    void setQueryState(
-      center ? { mapCenterX: center[0], mapCenterY: center[1] } : { mapCenterX: null, mapCenterY: null },
-    );
-  };
+  // Center and resolution in one call, see setFilterField for why separate calls race.
+  // The map can still come to rest after a navigation away has started, while the overview is still mounted. nuqs
+  // would then write the view into the URL of the next page.
+  const setMapView = useCallback(
+    (center: [number, number], resolution: number) => {
+      if (globalThis.location.pathname !== overviewPathname) return;
+      void setMapViewParams({ mapCenterX: center[0], mapCenterY: center[1], mapResolution: resolution });
+    },
+    [setMapViewParams],
+  );
 
   const resetFilter = () => {
     // Set all filter keys to null to remove them from the URL, and reset to page 0 in the
@@ -141,102 +169,15 @@ export const useBoreholeUrlParamsState = () => {
     });
   };
 
-  const saveFilterParamsInSession = useCallback(() => {
-    Object.entries(filterStateRef.current).forEach(([key, value]) => {
-      if (value !== null && value !== undefined) {
-        sessionStorage.setItem(
-          SessionKeys[key as keyof typeof SessionKeys],
-          Array.isArray(value) ? value.join(",") : String(value),
-        );
-      } else {
-        sessionStorage.removeItem(SessionKeys[key as keyof typeof SessionKeys]);
-      }
-    });
-  }, []);
-
-  const saveTableParamsInSession = useCallback(() => {
-    Object.entries(tableStateRef.current).forEach(([key, value]) => {
-      if (value !== null && value !== undefined) {
-        sessionStorage.setItem(
-          SessionKeys[key as keyof typeof SessionKeys],
-          Array.isArray(value) ? value.join(",") : String(value),
-        );
-      } else {
-        sessionStorage.removeItem(SessionKeys[key as keyof typeof SessionKeys]);
-      }
-    });
-  }, []);
-
-  const restoreTableParamsFromSession = useCallback(async () => {
-    const updates: Record<string, unknown> = {};
-    (Object.keys(tableParsers) as Array<keyof typeof tableParsers>).forEach(key => {
-      const raw = sessionStorage.getItem(SessionKeys[key as keyof typeof SessionKeys]);
-      if (raw !== null) {
-        const parsed = tableParsers[key].parse(raw);
-        if (parsed !== null) updates[key] = parsed;
-      }
-    });
-    if (Object.keys(updates).length > 0) {
-      await setQueryState(updates);
-    }
-  }, [setQueryState]);
-
-  const restoreFilterParamsFromSession = useCallback(async () => {
-    // URL takes precedence over session: if ANY filter is already set via the URL,
-    // skip restoring filter values from sessionStorage entirely.
-    const hasUrlFilter = Object.values(filterStateRef.current).some(v => v !== null);
-    if (hasUrlFilter) {
-      return;
-    }
-    const updates = readFilterValuesFromSession();
-    if (Object.keys(updates).length > 0) {
-      await setQueryState(updates);
-    }
-  }, [setQueryState]);
-
-  const restoreMapParamsFromSession = useCallback(async () => {
-    const updates: Record<string, unknown> = {};
-    (Object.keys(mapParsers) as Array<keyof typeof mapParsers>).forEach(key => {
-      const raw = sessionStorage.getItem(SessionKeys[key as keyof typeof SessionKeys]);
-      if (raw !== null) {
-        const parsed = mapParsers[key].parse(raw);
-        if (parsed !== null) updates[key] = parsed;
-      }
-    });
-    if (Object.keys(updates).length > 0) {
-      await setQueryState(updates);
-    }
-  }, [setQueryState]);
-
-  const saveLegendParamsInSession = useCallback(() => {
-    const { legend, legendContent, legendExpanded } = legendStateRef.current;
-    if (legend === null) {
-      sessionStorage.removeItem(SessionKeys.legend);
-    } else {
-      sessionStorage.setItem(SessionKeys.legend, legend);
-    }
-    sessionStorage.setItem(SessionKeys.legendContent, legendContent);
-    sessionStorage.setItem(SessionKeys.legendExpanded, String(legendExpanded));
-  }, []);
-
-  // A valid legend param in the URL takes precedence over the one in the session. The browser URL decides, because
-  // the provider outlives the overview and its state can still hold the params from before leaving it.
-  const restoreLegendParamsFromSession = useCallback(async () => {
-    const urlParams = new URLSearchParams(globalThis.location.search);
-    const updates: Record<string, unknown> = {};
-    (Object.keys(legendParsers) as LegendKey[]).forEach(key => {
-      const urlValue = urlParams.get(key);
-      if (urlValue !== null && legendParsers[key].parse(urlValue) !== null) return;
-      // Checked before parsing: the boolean parser reads any string, even an empty one, as a value.
-      const sessionValue = sessionStorage.getItem(SessionKeys[key]);
-      if (sessionValue === null) return;
-      const parsed = legendParsers[key].parse(sessionValue);
-      if (parsed !== null) updates[key] = parsed;
-    });
-    if (Object.keys(updates).length > 0) {
-      await setQueryState(updates);
-    }
-  }, [setQueryState]);
+  // The session only fills a URL without overview params, as returning to the overview from a borehole leaves it.
+  // Both calls in the same tick end up in one URL update.
+  const restoreParamsFromSession = useCallback(async () => {
+    if (hasOverviewParamsInUrl()) return;
+    await Promise.all([
+      setQueryState(readParamsFromSession(sharedParamKeys)),
+      setMapViewParams(readParamsFromSession(mapParamKeys)),
+    ]);
+  }, [setQueryState, setMapViewParams]);
 
   const activeFilterCount = Object.values(activeFilters).filter(v => v !== null).length;
 
@@ -246,15 +187,9 @@ export const useBoreholeUrlParamsState = () => {
     setFilterField,
     clearFilterField,
     resetFilter,
-    saveFilterParamsInSession,
     tableState,
-    saveTableParamsInSession,
     setQueryState,
-    restoreTableParamsFromSession,
-    restoreFilterParamsFromSession,
-    restoreMapParamsFromSession,
-    saveLegendParamsInSession,
-    restoreLegendParamsFromSession,
+    restoreParamsFromSession,
     legend: queryState.legend,
     setLegend: (legend: LegendThemeKey) => {
       void setQueryState({ legend });
@@ -268,12 +203,9 @@ export const useBoreholeUrlParamsState = () => {
       void setQueryState({ legendExpanded: expanded });
     },
     activeFilterCount,
-    mapResolution: queryState.mapResolution,
-    setMapResolution: (v: number) => {
-      void setQueryState({ mapResolution: v });
-    },
+    mapResolution: mapView.mapResolution,
     mapCenter,
-    setMapCenter,
+    setMapView,
     bottomDrawerOpen: tableState.bottomDrawerOpen,
     setBottomDrawerOpen: (v: boolean) => {
       void setQueryState({ bottomDrawerOpen: v });

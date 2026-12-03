@@ -15,6 +15,7 @@
 - The polygon filter is kept in the URL like all other filters, so it survives a page reload and can be shared as a link. Polygons are drawn by clicking; freehand drawing with the Shift key is no longer available. A polygon reaching outside the map area is not applied; a message asks to draw it again and the previous polygon stays. Double-clicking the map no longer zooms in, so a polygon can be finished with a double-click.
 - The borehole filter API (`POST /api/v2/borehole/filter`, `/filter/stats` and `/suggest`) no longer accepts `ids`. `polygon` takes LV95 (EPSG:2056) coordinates; a geometry that is not a polygon or lies outside Switzerland is rejected with 400 Bad Request.
 - Paging and sorting the borehole table in the overview no longer reload the map.
+- The URL of the overview follows the map while panning and zooming, so a shared link opens the same map section. A link to the overview shows only what it contains; filters, table settings and map section from earlier visits in the same browser tab are restored only when returning to the overview from a borehole or the settings.
 - Number fields accept a comma as the decimal separator and turn it into a point. The depth filters in the overview show thousands separators like the borehole form.
 - Selected options in the overview's filter panel all look the same: a highlighted outline, as the yes and no options already had. Selected options of the other filters, such as workflow status or restriction, were filled before.
 - The borehole filter API (`POST /api/v2/borehole/filter`) no longer returns `geoJson`. The map features of the filtered boreholes come from the new `POST /api/v2/borehole/filter/map`, which takes the same filter criteria without paging and ordering.
@@ -27,6 +28,7 @@
 - The description field in the lithological description modal and the facies description modal is now higher.
 - Extracting a stratigraphy again from the same profile now also shows the first page of the first extracted stratigraphy in the preview. Before, the preview stayed on the first page of the profile until the application was reloaded.
 - A failed stratigraphy extraction is no longer started again on its own when returning to the browser tab or when the network connection comes back. Extracting again is up to the user.
+- Reloading the overview keeps the map section, the filters and the table page as they were shown. Before, a reload could show a map section from an earlier visit that no longer matched the active filters, or an earlier table page.
 - The depth filters in the overview only accept numbers, so typing a letter no longer replaces the overview with an error page.
 - Filter values in a link or from the previous visit that the filter panel cannot produce, such as an impossible date, an unknown workflow status or a list of more than 100 entries, are ignored instead of showing an error page.
 - A date typed into the restriction filter of the overview is applied whatever its year. Before, a year up to 1800 was ignored without notice while the field kept showing it.

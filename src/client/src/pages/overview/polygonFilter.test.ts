@@ -21,10 +21,6 @@ describe("parseAsPolygon", () => {
     expect(parseAsPolygon.parse("2600000,1200000,2610000,1200000,2610000,1210000")).toEqual(vertices);
   });
 
-  it("parses the format saveFilterParamsInSession writes for nested arrays", () => {
-    expect(parseAsPolygon.parse(vertices.join(","))).toEqual(vertices);
-  });
-
   it.each([
     ["an odd number of values", "2600000,1200000,2610000"],
     ["fewer than three vertices", "2600000,1200000,2610000,1200000"],

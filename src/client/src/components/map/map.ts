@@ -57,6 +57,8 @@ export interface MapComponentProps {
   displayErrorMessage: (message: string) => void;
   mapResolution: number;
   mapCenter: [number, number] | null;
+  // Called whenever the map comes to rest after a pan, a zoom or a fit, and once after the first render.
+  onViewChange: (center: [number, number], resolution: number) => void;
   isLoading: boolean;
   legendTheme: LegendTheme;
   // Undefined when there is only one legend theme to show.
