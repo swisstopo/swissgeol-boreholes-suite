@@ -719,10 +719,10 @@ export type BoreholeSuggestion = {
 };
 
 /**
- * The set of borehole text columns that support suggestions.
- * Bound from the query string as camelCase ("originalName", "projectName", "name").
+ * The borehole text filters that support suggestions.
+ * Bound from the query string as camelCase ("originalName", "projectName", "name", "identifierValue").
  */
-export type BoreholeSuggestionField = "OriginalName" | "ProjectName" | "Name";
+export type BoreholeSuggestionField = "OriginalName" | "ProjectName" | "Name" | "IdentifierValue";
 
 /**
  * Represents a Casing entity in the database.
@@ -6179,11 +6179,11 @@ export type PostApiVbyVersionBoreholeSuggestData = {
   };
   query?: {
     /**
-     * The borehole column to search (originalName, projectName, or name).
+     * The text filter to suggest values for (originalName, projectName, name or identifierValue).
      */
     field?: BoreholeSuggestionField;
     /**
-     * The prefix string to match against; must be at least 2 characters.
+     * The typed text; must hold at least 1 character.
      */
     query?: string;
     /**

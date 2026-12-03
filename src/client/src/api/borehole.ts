@@ -393,7 +393,7 @@ export interface FilterStatsResponse {
   hasDocuments: BooleanCounts;
 }
 
-const BOREHOLE_SUGGESTION_FIELDS = ["originalName", "projectName", "name"] as const;
+const BOREHOLE_SUGGESTION_FIELDS = ["originalName", "projectName", "name", "identifierValue"] as const;
 export type BoreholeSuggestionField = (typeof BOREHOLE_SUGGESTION_FIELDS)[number];
 
 export const isBoreholeSuggestionField = (key: string): key is BoreholeSuggestionField =>
