@@ -413,7 +413,7 @@ public class BoreholeController : BoreholeControllerBase<Borehole>
 
         return await ExecuteAsAuthenticatedUserAsync(
             "computing borehole suggestions",
-            user => filterService.GetSuggestionsAsync(field, query!, limit, filterRequest, user, cancellationToken)).ConfigureAwait(false);
+            user => filterService.GetSuggestionsAsync(field, query, limit, filterRequest, user, cancellationToken)).ConfigureAwait(false);
     }
 
     /// <summary>

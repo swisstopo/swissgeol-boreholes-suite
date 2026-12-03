@@ -450,11 +450,14 @@ public class FilterService : IFilterService
         IQueryable<Borehole> boreholeQuery,
         string? valueFilter)
     {
-        var valuePattern = WordBoundaryPatternOrNull(valueFilter);
-        var hasValue = valuePattern is not null;
-        var grouped = await boreholeQuery
-            .SelectMany(b => b.BoreholeCodelists!.Select(c => new { c.CodelistId, c.Value, b.Id }))
-            .Where(r => !hasValue || Regex.IsMatch(r.Value, valuePattern!, RegexOptions.IgnoreCase))
+        var identifierRows = boreholeQuery
+            .SelectMany(b => b.BoreholeCodelists!.Select(c => new { c.CodelistId, c.Value, b.Id }));
+        if (WordBoundaryPatternOrNull(valueFilter) is { } valuePattern)
+        {
+            identifierRows = identifierRows.Where(r => Regex.IsMatch(r.Value, valuePattern, RegexOptions.IgnoreCase));
+        }
+
+        var grouped = await identifierRows
             .GroupBy(r => r.CodelistId)
             .Select(g => new { Key = g.Key, Count = g.Select(r => r.Id).Distinct().Count() })
             .ToListAsync()

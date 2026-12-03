@@ -20,6 +20,9 @@ public class FilterServiceTest
 
     // Boreholes added for the text filter tests live in this canton, so seeded data cannot change their counts.
     private const string TextFilterTestCanton = "Text filter test canton";
+
+    // Starts with the ID code "ID-7" but is no word-boundary match for it, since a digit follows.
+    private const string LongerIdCode = "ID-77";
     private BdmsContext context;
     private FilterService filterService;
     private User adminUser;
@@ -541,15 +544,13 @@ public class FilterServiceTest
     [TestMethod]
     public async Task FilterBoreholesWithNameFilterReturnsMatchingBoreholes()
     {
-        // Find a borehole with an alternate name
-        var existingBorehole = await context.Boreholes
+        // Find a borehole with an alternate name and use the whole name for the filter
+        var searchTerm = await context.Boreholes
             .Where(b => !string.IsNullOrEmpty(b.Name))
+            .Select(b => b.Name)
             .FirstOrDefaultAsync();
 
-        Assert.IsNotNull(existingBorehole);
-
-        // Use the whole name for the filter
-        var searchTerm = existingBorehole.Name!;
+        Assert.IsNotNull(searchTerm);
 
         var filterRequest = new FilterRequest
         {
@@ -572,15 +573,13 @@ public class FilterServiceTest
     [TestMethod]
     public async Task FilterBoreholesWithProjectNameFilterReturnsMatchingBoreholes()
     {
-        // Find a borehole with a project name
-        var existingBorehole = await context.Boreholes
+        // Find a borehole with a project name and use the whole project name for the filter
+        var searchTerm = await context.Boreholes
             .Where(b => !string.IsNullOrEmpty(b.ProjectName))
+            .Select(b => b.ProjectName)
             .FirstOrDefaultAsync();
 
-        Assert.IsNotNull(existingBorehole);
-
-        // Use the whole project name for the filter
-        var searchTerm = existingBorehole.ProjectName!;
+        Assert.IsNotNull(searchTerm);
 
         var filterRequest = new FilterRequest
         {
@@ -2154,7 +2153,7 @@ public class FilterServiceTest
             NewTextFilterTestBorehole((typeA, "ID-7")),
             NewTextFilterTestBorehole((typeB, "ID-7")),
             NewTextFilterTestBorehole((typeA, "ID-7"), (typeB, "ID-7")),
-            NewTextFilterTestBorehole((typeB, "ID-77")));
+            NewTextFilterTestBorehole((typeB, LongerIdCode)));
         await context.SaveChangesAsync();
 
         var anyType = await filterService.GetSuggestionsAsync(
@@ -2171,12 +2170,12 @@ public class FilterServiceTest
     public async Task GetSuggestionsForIdentifierValueIgnoresTheIdentifierValueFilter()
     {
         var identifierTypeId = await GetFirstIdentifierTypeIdAsync();
-        await AddTextFilterTestBoreholesAsync(identifierTypeId, ("ID-7", 1), ("ID-77", 1));
+        await AddTextFilterTestBoreholesAsync(identifierTypeId, ("ID-7", 1), (LongerIdCode, 1));
 
         var suggestions = await filterService.GetSuggestionsAsync(
-            BoreholeSuggestionField.IdentifierValue, "ID-7", 10, InTestCanton(new FilterRequest { IdentifierValue = "ID-77" }), adminUser);
+            BoreholeSuggestionField.IdentifierValue, "ID-7", 10, InTestCanton(new FilterRequest { IdentifierValue = LongerIdCode }), adminUser);
 
-        CollectionAssert.AreEqual(new[] { "ID-7", "ID-77" }, suggestions.Select(s => s.Value).ToArray());
+        CollectionAssert.AreEqual(new[] { "ID-7", LongerIdCode }, suggestions.Select(s => s.Value).ToArray());
     }
 
     [TestMethod]
