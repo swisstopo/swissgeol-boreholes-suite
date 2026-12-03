@@ -17,6 +17,9 @@ public class FilterServiceTest
     private const string HasProfilesAttribute = "hasProfiles";
     private const string HasDocumentsAttribute = "hasDocuments";
     private const string HasPhotosAttribute = "hasPhotos";
+
+    // Boreholes added for the text filter tests live in this canton, so seeded data cannot change their counts.
+    private const string TextFilterTestCanton = "Text filter test canton";
     private BdmsContext context;
     private FilterService filterService;
     private User adminUser;
@@ -99,8 +102,8 @@ public class FilterServiceTest
     {
         var existingBoreholeName = "Luther Littel";
 
-        // Use part of the name for the filter
-        var searchTerm = existingBoreholeName.Substring(0, 3);
+        // Use the first word of the name for the filter
+        var searchTerm = existingBoreholeName.Split(' ')[0];
 
         var filterRequest = new FilterRequest
         {
@@ -545,8 +548,8 @@ public class FilterServiceTest
 
         Assert.IsNotNull(existingBorehole);
 
-        // Use part of the name for the filter
-        var searchTerm = existingBorehole.Name!.Substring(0, Math.Min(3, existingBorehole.Name.Length));
+        // Use the whole name for the filter
+        var searchTerm = existingBorehole.Name!;
 
         var filterRequest = new FilterRequest
         {
@@ -576,8 +579,8 @@ public class FilterServiceTest
 
         Assert.IsNotNull(existingBorehole);
 
-        // Use part of the project name for the filter
-        var searchTerm = existingBorehole.ProjectName!.Substring(0, Math.Min(3, existingBorehole.ProjectName.Length));
+        // Use the whole project name for the filter
+        var searchTerm = existingBorehole.ProjectName!;
 
         var filterRequest = new FilterRequest
         {
@@ -598,6 +601,53 @@ public class FilterServiceTest
         foreach (var borehole in originalBoreholes)
         {
             Assert.IsTrue(borehole.ProjectName != null && borehole.ProjectName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [TestMethod]
+    [DataRow("B1", "B1", true)]
+    [DataRow("B1", "B1/2", true)]
+    [DataRow("B1", "B1 neu", true)]
+    [DataRow("B1", "KB B1", true)]
+    [DataRow("B1", "B1a", true)]
+    [DataRow("B1", "B12", false)]
+    [DataRow("B1", "KB1", false)]
+    [DataRow("B1", "GB12", false)]
+    [DataRow("KB", "KB12", true)]
+    [DataRow("KB", "KB 12", true)]
+    [DataRow("KB", "SKB12", false)]
+    [DataRow("12", "12", true)]
+    [DataRow("12", "12345", false)]
+    [DataRow("12", "991299", false)]
+    [DataRow("Aarau", "Aarau Nord", true)]
+    [DataRow("/2", "B1/2", true)]
+    [DataRow("B1/", "B1/2", true)]
+    [DataRow("B_1", "BX1", false)]
+    [DataRow("B%1", "BX1", false)]
+    [DataRow("kb b1", "KB B1", true)]
+    [DataRow(" B1 ", "B1", true)]
+    [DataRow("Z", "Zürich", false)]
+    public async Task TextFiltersMatchWholeWordsOnly(string typedText, string value, bool expectedMatch)
+    {
+        // A borehole holding exactly the typed text always matches, so the expected count is 2 or 1.
+        var identifierTypeId = await GetFirstIdentifierTypeIdAsync();
+        await AddTextFilterTestBoreholeAsync(typedText.Trim(), identifierTypeId);
+        await AddTextFilterTestBoreholeAsync(value, identifierTypeId);
+        var expectedCount = expectedMatch ? 2 : 1;
+        var because = $"'{typedText}' against '{value}'";
+
+        Assert.AreEqual(expectedCount, await CountInTestCantonAsync(new FilterRequest { Name = typedText }), $"Name filter, {because}");
+        Assert.AreEqual(expectedCount, await CountInTestCantonAsync(new FilterRequest { OriginalName = typedText }), $"Original name filter, {because}");
+        Assert.AreEqual(expectedCount, await CountInTestCantonAsync(new FilterRequest { ProjectName = typedText }), $"Project name filter, {because}");
+        Assert.AreEqual(expectedCount, await CountInTestCantonAsync(new FilterRequest { IdentifierValue = typedText }), $"ID code filter, {because}");
+
+        var stats = await filterService.GetFilterStatsAsync(InTestCanton(new FilterRequest { IdentifierValue = typedText }), adminUser);
+        Assert.AreEqual(expectedCount, stats.IdentifierTypeId.GetValueOrDefault(identifierTypeId), $"ID type count, {because}");
+
+        foreach (var field in Enum.GetValues<BoreholeSuggestionField>())
+        {
+            var suggestions = await filterService.GetSuggestionsAsync(field, typedText, 10, InTestCanton(new FilterRequest()), adminUser);
+            Assert.AreEqual(expectedCount, suggestions.Single(s => s.Value == typedText.Trim()).Count, $"{field} suggestion count, {because}");
         }
     }
 
@@ -1667,6 +1717,51 @@ public class FilterServiceTest
         return (matching.Id, crossRow.Id, typeA, typeB);
     }
 
+    private async Task<int> GetFirstIdentifierTypeIdAsync() => await context.Codelists
+        .Where(c => c.Schema == "borehole_identifier")
+        .OrderBy(c => c.Id)
+        .Select(c => c.Id)
+        .FirstAsync();
+
+    // Adds a borehole in the test canton whose name, original name, project name and ID code all hold the value.
+    private Task AddTextFilterTestBoreholeAsync(string value, int identifierTypeId) =>
+        AddTextFilterTestBoreholesAsync(identifierTypeId, (value, 1));
+
+    // Adds the given number of test canton boreholes for each value, each holding the value in every text column and as ID code.
+    private async Task AddTextFilterTestBoreholesAsync(int identifierTypeId, params (string Value, int Count)[] valuesWithCounts)
+    {
+        foreach (var (value, count) in valuesWithCounts)
+        {
+            context.Boreholes.AddRange(Enumerable.Range(0, count).Select(_ => new Borehole
+            {
+                WorkgroupId = 1,
+                Canton = TextFilterTestCanton,
+                Name = value,
+                OriginalName = value,
+                ProjectName = value,
+                BoreholeCodelists = new List<BoreholeCodelist> { new() { CodelistId = identifierTypeId, Value = value } },
+            }));
+        }
+
+        await context.SaveChangesAsync();
+    }
+
+    private static Borehole NewTextFilterTestBorehole(params (int TypeId, string Value)[] identifiers) => new()
+    {
+        WorkgroupId = 1,
+        Canton = TextFilterTestCanton,
+        BoreholeCodelists = identifiers.Select(i => new BoreholeCodelist { CodelistId = i.TypeId, Value = i.Value }).ToList(),
+    };
+
+    private static FilterRequest InTestCanton(FilterRequest request)
+    {
+        request.Canton = new[] { TextFilterTestCanton };
+        return request;
+    }
+
+    private async Task<int> CountInTestCantonAsync(FilterRequest request) =>
+        (await filterService.FilterBoreholesAsync(InTestCanton(request), adminUser)).TotalCount;
+
     [TestMethod]
     public async Task FilterBoreholesByIdentifierTypeReturnsBoreholesWithThatType()
     {
@@ -2000,6 +2095,75 @@ public class FilterServiceTest
         CollectionAssert.AreEquivalent(
             new[] { "EXCL_alpha", "EXCL_beta" },
             filtered.Select(s => s.Value).ToArray());
+    }
+
+    [TestMethod]
+    public async Task GetSuggestionsRanksExactThenWordBoundaryThenStartsWithThenContains()
+    {
+        var identifierTypeId = await GetFirstIdentifierTypeIdAsync();
+        await AddTextFilterTestBoreholesAsync(identifierTypeId, ("B1", 1), ("KB B1", 2), ("B1/2", 1), ("B12", 3), ("GB12", 1));
+
+        var suggestions = await filterService.GetSuggestionsAsync(
+            BoreholeSuggestionField.Name, "B1", 10, InTestCanton(new FilterRequest()), adminUser);
+
+        // B12 holds more boreholes than B1/2 but ranks lower, because it only starts with the typed text.
+        // The count of B1 overlaps: it includes KB B1 and B1/2, which picking B1 returns too.
+        CollectionAssert.AreEqual(
+            new[] { "B1 (4)", "KB B1 (2)", "B1/2 (1)", "B12 (3)", "GB12 (1)" },
+            suggestions.Select(s => $"{s.Value} ({s.Count})").ToArray());
+    }
+
+    [TestMethod]
+    public async Task GetSuggestionsListsValuesEqualWithoutSeparatorsLast()
+    {
+        var identifierTypeId = await GetFirstIdentifierTypeIdAsync();
+        await AddTextFilterTestBoreholesAsync(identifierTypeId, ("KB 12", 1), ("KB12", 2), ("KB-12", 1));
+
+        var suggestions = await filterService.GetSuggestionsAsync(
+            BoreholeSuggestionField.Name, "KB 12", 10, InTestCanton(new FilterRequest()), adminUser);
+
+        CollectionAssert.AreEqual(
+            new[] { "KB 12 (1)", "KB12 (2)", "KB-12 (1)" },
+            suggestions.Select(s => $"{s.Value} ({s.Count})").ToArray());
+    }
+
+    [TestMethod]
+    public async Task GetSuggestionsForIdentifierValueMergesTypesAndRespectsSelectedTypes()
+    {
+        var typeIds = await context.Codelists
+            .Where(c => c.Schema == "borehole_identifier")
+            .OrderBy(c => c.Id)
+            .Select(c => c.Id)
+            .Take(2)
+            .ToListAsync();
+        var (typeA, typeB) = (typeIds[0], typeIds[1]);
+        context.Boreholes.AddRange(
+            NewTextFilterTestBorehole((typeA, "ID-7")),
+            NewTextFilterTestBorehole((typeB, "ID-7")),
+            NewTextFilterTestBorehole((typeA, "ID-7"), (typeB, "ID-7")),
+            NewTextFilterTestBorehole((typeB, "ID-77")));
+        await context.SaveChangesAsync();
+
+        var anyType = await filterService.GetSuggestionsAsync(
+            BoreholeSuggestionField.IdentifierValue, "ID-7", 10, InTestCanton(new FilterRequest()), adminUser);
+        var typeAOnly = await filterService.GetSuggestionsAsync(
+            BoreholeSuggestionField.IdentifierValue, "ID-7", 10, InTestCanton(new FilterRequest { IdentifierTypeId = new[] { typeA } }), adminUser);
+
+        // One suggestion per value across types, counting boreholes, not identifier rows.
+        CollectionAssert.AreEqual(new[] { "ID-7 (3)", "ID-77 (1)" }, anyType.Select(s => $"{s.Value} ({s.Count})").ToArray());
+        CollectionAssert.AreEqual(new[] { "ID-7 (2)" }, typeAOnly.Select(s => $"{s.Value} ({s.Count})").ToArray());
+    }
+
+    [TestMethod]
+    public async Task GetSuggestionsForIdentifierValueIgnoresTheIdentifierValueFilter()
+    {
+        var identifierTypeId = await GetFirstIdentifierTypeIdAsync();
+        await AddTextFilterTestBoreholesAsync(identifierTypeId, ("ID-7", 1), ("ID-77", 1));
+
+        var suggestions = await filterService.GetSuggestionsAsync(
+            BoreholeSuggestionField.IdentifierValue, "ID-7", 10, InTestCanton(new FilterRequest { IdentifierValue = "ID-77" }), adminUser);
+
+        CollectionAssert.AreEqual(new[] { "ID-7", "ID-77" }, suggestions.Select(s => s.Value).ToArray());
     }
 
     [TestMethod]

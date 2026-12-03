@@ -5,6 +5,7 @@ using NetTopologySuite.Features;
 using NetTopologySuite.Geometries;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
+using System.Text.RegularExpressions;
 
 namespace BDMS.Services;
 
@@ -184,56 +185,142 @@ public class FilterService : IFilterService
         FilterRequest? filterRequest,
         User user)
     {
-        var baseQuery = QueryVisibleBoreholes(user);
-
-        if (filterRequest != null)
-        {
-            // Filter-exclusion semantics: when computing suggestions for a field, drop that
-            // field's own filter so the user can refine the value they're typing. All other
-            // active filters still constrain the suggestion set (strict intersection).
-            var effectiveFilter = CloneFilterRequest(filterRequest);
-            switch (field)
-            {
-                case BoreholeSuggestionField.OriginalName:
-                    effectiveFilter.OriginalName = null;
-                    break;
-                case BoreholeSuggestionField.ProjectName:
-                    effectiveFilter.ProjectName = null;
-                    break;
-                case BoreholeSuggestionField.Name:
-                    effectiveFilter.Name = null;
-                    break;
-            }
-
-            baseQuery = ApplyFilters(baseQuery, effectiveFilter);
-        }
-
-        var prefix = query + "%";
-        var groupedQuery = field switch
-        {
-            BoreholeSuggestionField.OriginalName => baseQuery
-                .Where(b => b.OriginalName != null && b.OriginalName != "" && EF.Functions.ILike(b.OriginalName!, prefix))
-                .GroupBy(b => b.OriginalName!)
-                .Select(g => new { Value = g.Key, Count = g.Count() }),
-            BoreholeSuggestionField.ProjectName => baseQuery
-                .Where(b => b.ProjectName != null && b.ProjectName != "" && EF.Functions.ILike(b.ProjectName!, prefix))
-                .GroupBy(b => b.ProjectName!)
-                .Select(g => new { Value = g.Key, Count = g.Count() }),
-            BoreholeSuggestionField.Name => baseQuery
-                .Where(b => b.Name != null && b.Name != "" && EF.Functions.ILike(b.Name!, prefix))
-                .GroupBy(b => b.Name!)
-                .Select(g => new { Value = g.Key, Count = g.Count() }),
-            _ => throw new InvalidOperationException("Unreachable: enum binding guarantees a valid field."),
-        };
-
-        var rows = await groupedQuery
-            .OrderByDescending(s => s.Count)
-            .ThenBy(s => s.Value)
+        var rows = QuerySuggestionRows(field, filterRequest, user);
+        var candidates = await QueryRankedCandidates(rows, TextFilterPatterns.From(query))
             .Take(limit)
             .ToListAsync()
             .ConfigureAwait(false);
 
-        return rows.Select(r => new BoreholeSuggestion(r.Value, r.Count)).ToList();
+        var suggestions = new List<RankedSuggestion>(candidates.Count);
+        foreach (var candidate in candidates)
+        {
+            // One after the other: a DbContext runs one query at a time.
+            var count = await CountWordBoundaryMatchesAsync(rows, candidate.Value).ConfigureAwait(false);
+            suggestions.Add(new RankedSuggestion(candidate.Value, RankOf(candidate), count));
+        }
+
+        // OrderBy is stable, so values with equal counts keep the database's order by value.
+        return suggestions
+            .OrderBy(s => s.Rank)
+            .ThenByDescending(s => s.Count)
+            .Select(s => new BoreholeSuggestion(s.Value, s.Count))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Selects one row per value of the suggested <paramref name="field"/> and borehole, from the visible
+    /// boreholes that match every active filter except the suggested field's own.
+    /// </summary>
+    private IQueryable<SuggestionRow> QuerySuggestionRows(BoreholeSuggestionField field, FilterRequest? filterRequest, User user)
+    {
+        var boreholes = QueryVisibleBoreholes(user);
+        if (filterRequest != null)
+        {
+            boreholes = ApplyFilters(boreholes, WithoutOwnFilter(filterRequest, field));
+        }
+
+        return field switch
+        {
+            BoreholeSuggestionField.OriginalName => boreholes
+                .Where(b => b.OriginalName != null && b.OriginalName != "")
+                .Select(b => new SuggestionRow { Value = b.OriginalName!, BoreholeId = b.Id }),
+            BoreholeSuggestionField.ProjectName => boreholes
+                .Where(b => b.ProjectName != null && b.ProjectName != "")
+                .Select(b => new SuggestionRow { Value = b.ProjectName!, BoreholeId = b.Id }),
+            BoreholeSuggestionField.Name => boreholes
+                .Where(b => b.Name != null && b.Name != "")
+                .Select(b => new SuggestionRow { Value = b.Name!, BoreholeId = b.Id }),
+            BoreholeSuggestionField.IdentifierValue => QueryIdentifierSuggestionRows(boreholes, filterRequest?.IdentifierTypeId),
+            _ => throw new InvalidOperationException("Unreachable: enum binding guarantees a valid field."),
+        };
+    }
+
+    private static FilterRequest WithoutOwnFilter(FilterRequest filterRequest, BoreholeSuggestionField field)
+    {
+        // Filter-exclusion semantics: when computing suggestions for a field, drop that
+        // field's own filter so the user can refine the value they're typing. All other
+        // active filters still constrain the suggestion set (strict intersection).
+        var effectiveFilter = CloneFilterRequest(filterRequest);
+        switch (field)
+        {
+            case BoreholeSuggestionField.OriginalName:
+                effectiveFilter.OriginalName = null;
+                break;
+            case BoreholeSuggestionField.ProjectName:
+                effectiveFilter.ProjectName = null;
+                break;
+            case BoreholeSuggestionField.Name:
+                effectiveFilter.Name = null;
+                break;
+            case BoreholeSuggestionField.IdentifierValue:
+                effectiveFilter.IdentifierValue = null;
+                break;
+        }
+
+        return effectiveFilter;
+    }
+
+    // The selected identifier types scope the suggested ID codes, as they scope the identifier filter.
+    private static IQueryable<SuggestionRow> QueryIdentifierSuggestionRows(IQueryable<Borehole> boreholes, IEnumerable<int>? identifierTypeIds)
+    {
+        var hasIdentifierTypes = HasAny(identifierTypeIds);
+        return boreholes.SelectMany(b => b.BoreholeCodelists!
+            .Where(c => c.Value.Length > 0 && (!hasIdentifierTypes || identifierTypeIds!.Contains(c.CodelistId)))
+            .Select(c => new SuggestionRow { Value = c.Value, BoreholeId = b.Id }));
+    }
+
+    /// <summary>
+    /// Selects the distinct values that contain the typed text, or equal it once separators are removed,
+    /// best rank first and, within a rank, the values held by the most boreholes first.
+    /// </summary>
+    private static IQueryable<SuggestionCandidate> QueryRankedCandidates(IQueryable<SuggestionRow> rows, TextFilterPatterns patterns)
+    {
+        var withoutSeparators = patterns.WithoutSeparators;
+        var hasLetterOrDigit = withoutSeparators.Length > 0;
+        var candidates = rows
+            .Where(r => EF.Functions.ILike(r.Value, patterns.ContainsLike, TextFilterPatterns.LikeEscapeCharacter)
+                || (hasLetterOrDigit && EF.Functions.ILike(Regex.Replace(r.Value, TextFilterPatterns.SeparatorCharacter, string.Empty), withoutSeparators)))
+            .GroupBy(r => r.Value)
+            .Select(g => new SuggestionCandidate
+            {
+                Value = g.Key,
+                IsExact = EF.Functions.ILike(g.Key, patterns.ExactLike, TextFilterPatterns.LikeEscapeCharacter),
+                IsWordBoundaryMatch = Regex.IsMatch(g.Key, patterns.WordBoundary, RegexOptions.IgnoreCase),
+                StartsWithTypedText = EF.Functions.ILike(g.Key, patterns.PrefixLike, TextFilterPatterns.LikeEscapeCharacter),
+                ContainsTypedText = EF.Functions.ILike(g.Key, patterns.ContainsLike, TextFilterPatterns.LikeEscapeCharacter),
+                BoreholeCount = g.Select(r => r.BoreholeId).Distinct().Count(),
+            });
+
+        // An exact value is always a word-boundary match, and a word-boundary match always contains the
+        // typed text. Starting with the typed text only ranks values that are no word-boundary match,
+        // so within the word-boundary rank the borehole count decides.
+        return candidates
+            .OrderByDescending(c => c.IsExact)
+            .ThenByDescending(c => c.IsWordBoundaryMatch)
+            .ThenByDescending(c => c.StartsWithTypedText && !c.IsWordBoundaryMatch)
+            .ThenByDescending(c => c.ContainsTypedText)
+            .ThenByDescending(c => c.BoreholeCount)
+            .ThenBy(c => c.Value);
+    }
+
+    private static SuggestionRank RankOf(SuggestionCandidate candidate)
+    {
+        if (candidate.IsExact) return SuggestionRank.Exact;
+        if (candidate.IsWordBoundaryMatch) return SuggestionRank.WordBoundaryMatch;
+        if (candidate.StartsWithTypedText) return SuggestionRank.StartsWithTypedText;
+        if (candidate.ContainsTypedText) return SuggestionRank.ContainsTypedText;
+        return SuggestionRank.EqualWithoutSeparators;
+    }
+
+    // The count a suggestion shows: the boreholes the filter returns when the suggested value is picked.
+    private static Task<int> CountWordBoundaryMatchesAsync(IQueryable<SuggestionRow> rows, string value)
+    {
+        var pattern = TextFilterPatterns.From(value).WordBoundary;
+        return rows
+            .Where(r => Regex.IsMatch(r.Value, pattern, RegexOptions.IgnoreCase))
+            .Select(r => r.BoreholeId)
+            .Distinct()
+            .CountAsync();
     }
 
     private IQueryable<Borehole> QueryVisibleBoreholes(User user)
@@ -360,11 +447,11 @@ public class FilterService : IFilterService
         IQueryable<Borehole> boreholeQuery,
         string? valueFilter)
     {
-        var hasValue = !string.IsNullOrWhiteSpace(valueFilter);
-        var valuePattern = hasValue ? $"%{valueFilter}%" : null;
+        var valuePattern = WordBoundaryPatternOrNull(valueFilter);
+        var hasValue = valuePattern is not null;
         var grouped = await boreholeQuery
             .SelectMany(b => b.BoreholeCodelists!.Select(c => new { c.CodelistId, c.Value, b.Id }))
-            .Where(r => !hasValue || EF.Functions.ILike(r.Value, valuePattern!))
+            .Where(r => !hasValue || Regex.IsMatch(r.Value, valuePattern!, RegexOptions.IgnoreCase))
             .GroupBy(r => r.CodelistId)
             .Select(g => new { Key = g.Key, Count = g.Select(r => r.Id).Distinct().Count() })
             .ToListAsync()
@@ -433,22 +520,9 @@ public class FilterService : IFilterService
         }
 
         // Text filters
-        if (!string.IsNullOrWhiteSpace(filterCriteria.OriginalName))
-        {
-            query = query.Where(b => b.OriginalName != null && EF.Functions.ILike(b.OriginalName, $"%{filterCriteria.OriginalName}%"));
-        }
-
-        if (!string.IsNullOrWhiteSpace(filterCriteria.ProjectName))
-        {
-            query = query.Where(b => b.ProjectName != null && EF.Functions.ILike(b.ProjectName, $"%{filterCriteria.ProjectName}%"));
-        }
-
-        if (!string.IsNullOrWhiteSpace(filterCriteria.Name))
-        {
-            query = query.Where(b => b.Name != null && EF.Functions.ILike(b.Name, $"%{filterCriteria.Name}%"));
-        }
-
-        return query;
+        query = WhereWordBoundaryMatch(query, filterCriteria.OriginalName, b => b.OriginalName);
+        query = WhereWordBoundaryMatch(query, filterCriteria.ProjectName, b => b.ProjectName);
+        return WhereWordBoundaryMatch(query, filterCriteria.Name, b => b.Name);
     }
 
     private static IQueryable<Borehole> ApplySimplePropertyFilters(IQueryable<Borehole> query, BoreholeFilterCriteria filterCriteria)
@@ -512,15 +586,15 @@ public class FilterService : IFilterService
         // Identifier filters — strict same-row semantics: when both type and value
         // are present, both predicates must hold on the *same* BoreholeCodelist row.
         var hasIdentifierTypes = HasAny(filterCriteria.IdentifierTypeId);
-        var hasIdentifierValue = !string.IsNullOrWhiteSpace(filterCriteria.IdentifierValue);
+        var valuePattern = WordBoundaryPatternOrNull(filterCriteria.IdentifierValue);
+        var hasIdentifierValue = valuePattern is not null;
         if (hasIdentifierTypes || hasIdentifierValue)
         {
             var typeIds = filterCriteria.IdentifierTypeId;
-            var valuePattern = hasIdentifierValue ? $"%{filterCriteria.IdentifierValue}%" : null;
 
             query = query.Where(b => b.BoreholeCodelists!.Any(c =>
                 (!hasIdentifierTypes || typeIds!.Contains(c.CodelistId)) &&
-                (!hasIdentifierValue || EF.Functions.ILike(c.Value, valuePattern!))));
+                (!hasIdentifierValue || Regex.IsMatch(c.Value, valuePattern!, RegexOptions.IgnoreCase))));
         }
 
         // Workflow status filter
@@ -614,6 +688,23 @@ public class FilterService : IFilterService
             property.Parameters);
         return query.Where(matchesFilter);
     }
+
+    /// <summary>
+    /// Keeps the boreholes whose text <paramref name="column"/> is a word-boundary match for
+    /// <paramref name="typedText"/>, or all boreholes when nothing is typed.
+    /// </summary>
+    private static IQueryable<Borehole> WhereWordBoundaryMatch(IQueryable<Borehole> query, string? typedText, Expression<Func<Borehole, string?>> column)
+    {
+        if (string.IsNullOrWhiteSpace(typedText)) return query;
+
+        var pattern = TextFilterPatterns.From(typedText).WordBoundary;
+        Expression<Func<string?, bool>> matches = value => value != null && Regex.IsMatch(value, pattern, RegexOptions.IgnoreCase);
+        var body = ReplacingExpressionVisitor.Replace(matches.Parameters[0], column.Body, matches.Body);
+        return query.Where(Expression.Lambda<Func<Borehole, bool>>(body, column.Parameters));
+    }
+
+    private static string? WordBoundaryPatternOrNull(string? typedText) =>
+        string.IsNullOrWhiteSpace(typedText) ? null : TextFilterPatterns.From(typedText).WordBoundary;
 
     /// <summary>
     /// Keeps the boreholes for which <paramref name="hasData"/> holds when the <paramref name="filter"/> is
@@ -743,4 +834,39 @@ public class FilterService : IFilterService
         bool HasPhotos,
         double LocationX,
         double LocationY);
+
+    // A class with init properties rather than a positional record: EF Core translates later
+    // operators on member-initialized projections, but not on constructor projections.
+    private sealed class SuggestionRow
+    {
+        public required string Value { get; init; }
+
+        public int BoreholeId { get; init; }
+    }
+
+    private sealed class SuggestionCandidate
+    {
+        public required string Value { get; init; }
+
+        public bool IsExact { get; init; }
+
+        public bool IsWordBoundaryMatch { get; init; }
+
+        public bool StartsWithTypedText { get; init; }
+
+        public bool ContainsTypedText { get; init; }
+
+        public int BoreholeCount { get; init; }
+    }
+
+    private sealed record RankedSuggestion(string Value, SuggestionRank Rank, int Count);
+
+    private enum SuggestionRank
+    {
+        Exact,
+        WordBoundaryMatch,
+        StartsWithTypedText,
+        ContainsTypedText,
+        EqualWithoutSeparators,
+    }
 }
