@@ -2,13 +2,15 @@ import { FC, useCallback } from "react";
 import { Box } from "@mui/material";
 import { FilterStatsResponse } from "../../../../api/borehole.ts";
 import { FormContainer } from "../../../../components/form/form.ts";
-import { FilterKey, useBoreholeUrlParams } from "../../useBoreholeUrlParams.ts";
+import { FilterKey } from "../../filterParsers.ts";
+import { useBoreholeUrlParams } from "../../useBoreholeUrlParams.ts";
 import { FilterAdaptiveSelect } from "./FilterAdaptiveSelect.tsx";
 import { FilterAutocomplete } from "./FilterAutocomplete.tsx";
 import { FilterBooleanButtons } from "./FilterBooleanButtons.tsx";
 import { FilterInputConfig } from "./filterData/filterInterfaces.ts";
+import { FilterDateField } from "./FilterDateField.tsx";
 import { FilterDomainSelect } from "./FilterDomainSelect.tsx";
-import { FilterTextField } from "./FilterTextField.tsx";
+import { FilterNumberField } from "./FilterNumberField.tsx";
 import {
   getBooleanCountsForField,
   getDomainCountsForField,
@@ -36,17 +38,20 @@ export const ListFilter: FC<ListFilterProps> = ({ inputConfig, stats }) => {
 
   return (
     <FormContainer>
-      {searchData?.map(filterItem => {
+      {searchData?.map((filterItem, index, items) => {
         const key = filterItem.key as FilterKey;
         const value = activeFilters?.[key];
+        // A field without a title of its own, the upper bound of a range, sits under the title of the field before it.
+        const rangeTitleKey = filterItem.label || items[index - 1]?.label;
 
         return (
           <Box key={filterItem.key}>
             <FormContainer mt={filterItem?.label ? -0.5 : -4} rowGap={0}>
               {filterItem.type === "Input" && filterItem.isNumber && (
-                <FilterTextField
+                <FilterNumberField
                   item={filterItem}
-                  filterValue={(value as string) ?? null}
+                  rangeTitleKey={rangeTitleKey}
+                  filterValue={typeof value === "number" ? value : null}
                   onUpdate={value => updateChange(filterItem.key, value)}
                 />
               )}
@@ -59,12 +64,11 @@ export const ListFilter: FC<ListFilterProps> = ({ inputConfig, stats }) => {
                 />
               )}
               {filterItem.type === "Date" && (
-                <FilterTextField
+                <FilterDateField
                   item={filterItem}
+                  rangeTitleKey={rangeTitleKey}
                   filterValue={(value as string) ?? null}
                   onUpdate={value => updateChange(filterItem.key, value)}
-                  type="date"
-                  debounceMs={0}
                 />
               )}
               {filterItem.type === "Dropdown" && filterItem?.schema && (

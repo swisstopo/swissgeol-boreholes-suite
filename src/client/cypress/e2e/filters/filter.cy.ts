@@ -381,7 +381,7 @@ describe("Search filter tests", () => {
     openFilter("Borehole");
     cy.get('[data-cy^="restrictionId-button-"]').eq(0).click();
     cy.get('[data-cy^="restrictionId-button-"]').eq(1).click();
-    cy.get('[data-cy^="restrictionId-button-"].MuiButton-contained').should("have.length.at.least", 2);
+    cy.get('[data-cy^="restrictionId-button-"][aria-pressed="true"]').should("have.length.at.least", 2);
     // MultiSelect renders one chip per selected value.
     cy.get('[data-cy^="filter-chip-restrictionId-"]').should("have.length.at.least", 2);
     // Deselect one
@@ -414,9 +414,9 @@ describe("Search filter tests", () => {
     cy.dataCy("filter-chip-typeId-30000307").should("be.visible");
 
     // The toggle button for the removed type is no longer selected;
-    // the still-active type keeps its selected (contained) state.
-    cy.dataCy("typeId-button-20101002").should("not.have.class", "MuiButton-contained");
-    cy.dataCy("typeId-button-30000307").should("have.class", "MuiButton-contained");
+    // the still-active type keeps its selected (pressed) state.
+    cy.dataCy("typeId-button-20101002").should("have.attr", "aria-pressed", "false");
+    cy.dataCy("typeId-button-30000307").should("have.attr", "aria-pressed", "true");
 
     // URL keeps the remaining selection and drops the removed one.
     cy.location("search").should("contain", "typeId=30000307");
@@ -426,7 +426,7 @@ describe("Search filter tests", () => {
     checkFilterChipExistsAndRemove("typeId-30000307");
 
     cy.get('[data-cy^="filter-chip-typeId-"]').should("not.exist");
-    cy.dataCy("typeId-button-30000307").should("not.have.class", "MuiButton-contained");
+    cy.dataCy("typeId-button-30000307").should("have.attr", "aria-pressed", "false");
     cy.location("search").should("not.contain", "typeId=");
   });
 

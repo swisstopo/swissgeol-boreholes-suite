@@ -1,4 +1,4 @@
-import { FC, KeyboardEvent, SyntheticEvent, useMemo, useState } from "react";
+import { FC, KeyboardEvent, SyntheticEvent, useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Autocomplete, CircularProgress, TextField, Typography } from "@mui/material";
 import { useDebounce } from "@uidotdev/usehooks";
@@ -9,6 +9,8 @@ import {
   useBoreholeSuggestions,
 } from "../../../../api/borehole.ts";
 import { SearchData } from "./filterData/filterInterfaces";
+import { FilterLabel } from "./FilterLabel.tsx";
+import { plainTextCodec, useFilterText } from "./useFilterText.ts";
 
 interface FilterAutocompleteProps {
   item: SearchData;
@@ -19,13 +21,8 @@ interface FilterAutocompleteProps {
 
 export const FilterAutocomplete: FC<FilterAutocompleteProps> = ({ item, filterValue, onUpdate, filterRequest }) => {
   const { t } = useTranslation();
-  const [inputValue, setInputValue] = useState<string>(filterValue ?? "");
-  const [syncedFilterValue, setSyncedFilterValue] = useState(filterValue);
-
-  if (filterValue !== syncedFilterValue) {
-    setSyncedFilterValue(filterValue);
-    setInputValue(filterValue ?? "");
-  }
+  const titleId = useId();
+  const [inputValue, setInputValue] = useFilterText(filterValue, plainTextCodec);
 
   const debouncedForFetch = useDebounce(inputValue, 300);
 
@@ -67,11 +64,7 @@ export const FilterAutocomplete: FC<FilterAutocompleteProps> = ({ item, filterVa
 
   return (
     <>
-      {item.label ? (
-        <Typography variant="body2" sx={{ mb: 0.5 }}>
-          {t(item.label)}
-        </Typography>
-      ) : null}
+      <FilterLabel id={titleId} labelKey={item.label} />
       <Autocomplete
         freeSolo
         options={options}
@@ -103,6 +96,7 @@ export const FilterAutocomplete: FC<FilterAutocompleteProps> = ({ item, filterVa
             slotProps={{
               htmlInput: {
                 ...params.inputProps,
+                "aria-labelledby": item.label ? titleId : undefined,
                 "data-cy": `${item.key}-formInput`,
               },
               input: {

@@ -4,6 +4,7 @@ import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient }
 import { FeatureCollection, Geometry } from "geojson";
 import { useCodelistDisplayValues } from "../components/codelist.ts";
 import { defaultHrsId, referenceSystems } from "../pages/detail/form/location/coordinateSegmentConstants.ts";
+import { readFilterValuesFromSession } from "../pages/overview/filterParsers.ts";
 import { parseAsPolygon, toPolygonGeometry } from "../pages/overview/polygonFilter.ts";
 import { SessionKeys } from "../pages/overview/SessionKey.ts";
 import { downloadPost } from "./download.ts";
@@ -481,13 +482,6 @@ export function getDefaultFilterRequestFromSession(): FilterRequest {
     return Number.isNaN(n) ? undefined : n;
   };
 
-  const getFloat = (key: string) => {
-    const n = Number.parseFloat(get(key) ?? "");
-    return Number.isNaN(n) ? undefined : n;
-  };
-
-  const toArray = (n: number | undefined) => (n === undefined ? undefined : [n]);
-
   const sessionPolygon = parseAsPolygon.parse(get(SessionKeys.polygon) ?? "");
 
   const allFilterParams = {
@@ -495,32 +489,7 @@ export function getDefaultFilterRequestFromSession(): FilterRequest {
     pageSize: getInt(SessionKeys.pageSize) ?? 100,
     orderBy: get(SessionKeys.orderBy) ?? "name",
     direction: get(SessionKeys.direction) ?? "ASC",
-    originalName: get(SessionKeys.originalName) ?? undefined,
-    projectName: get(SessionKeys.projectName) ?? undefined,
-    name: get(SessionKeys.name) ?? undefined,
-    statusId: toArray(getInt(SessionKeys.statusId)),
-    typeId: toArray(getInt(SessionKeys.typeId)),
-    purposeId: toArray(getInt(SessionKeys.purposeId)),
-    workgroupId: toArray(getInt(SessionKeys.workgroupId)),
-    restrictionId: toArray(getInt(SessionKeys.restrictionId)),
-    restrictionUntilFrom: get(SessionKeys.restrictionUntilFrom) ?? undefined,
-    restrictionUntilTo: get(SessionKeys.restrictionUntilTo) ?? undefined,
-    totalDepthMin: getFloat(SessionKeys.totalDepthMin),
-    totalDepthMax: getFloat(SessionKeys.totalDepthMax),
-    topBedrockFreshMdMin: getFloat(SessionKeys.topBedrockFreshMdMin),
-    topBedrockFreshMdMax: getFloat(SessionKeys.topBedrockFreshMdMax),
-    topBedrockWeatheredMdMin: getFloat(SessionKeys.topBedrockWeatheredMdMin),
-    topBedrockWeatheredMdMax: getFloat(SessionKeys.topBedrockWeatheredMdMax),
-    nationalInterest: get(SessionKeys.nationalInterest) as NullableBooleanFilterValue,
-    coreRepositoryStored: get(SessionKeys.coreRepositoryStored) as NullableBooleanFilterValue,
-    topBedrockIntersected: get(SessionKeys.topBedrockIntersected) as NullableBooleanFilterValue,
-    hasGroundwater: get(SessionKeys.hasGroundwater) as NullableBooleanFilterValue,
-    hasGeometry: get(SessionKeys.hasGeometry) as BooleanFilterValue,
-    hasLogs: get(SessionKeys.hasLogs) as BooleanFilterValue,
-    hasProfiles: get(SessionKeys.hasProfiles) as BooleanFilterValue,
-    hasPhotos: get(SessionKeys.hasPhotos) as BooleanFilterValue,
-    hasDocuments: get(SessionKeys.hasDocuments) as BooleanFilterValue,
-    workflowStatus: toArray(getInt(SessionKeys.workflowStatus)),
+    ...readFilterValuesFromSession(),
     polygon: sessionPolygon === null ? undefined : toPolygonGeometry(sessionPolygon),
   };
   return Object.fromEntries(Object.entries(allFilterParams).filter(([, value]) => value != null));
