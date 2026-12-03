@@ -35,6 +35,7 @@ import { SaveProvider } from "./pages/detail/saveContext.tsx";
 import { BoreholeUrlParamsProvider } from "./pages/overview/boreholeUrlParamsProvider.tsx";
 import { OverviewPage } from "./pages/overview/overviewPage";
 import { PolygonFilterProvider } from "./pages/overview/sidePanelContent/filter/polygonFilterContext.tsx";
+import { saveOverviewParamsInSession } from "./pages/overview/useBoreholeUrlParams.ts";
 import { UserWorkgroupsProvider } from "./pages/overview/UserWorkgroupsContext.tsx";
 import { SettingsPage } from "./pages/settings/settingsPage";
 import { AcceptTerms } from "./term/accept";
@@ -67,7 +68,7 @@ const router = createBrowserRouter([
     path: "/",
     element: (
       <RouteErrorBoundary fallback={OverviewError}>
-        <NuqsAdapter>
+        <NuqsAdapter processUrlSearchParams={saveOverviewParamsInSession}>
           <BoreholeUrlParamsProvider>
             <OverviewPage />
           </BoreholeUrlParamsProvider>

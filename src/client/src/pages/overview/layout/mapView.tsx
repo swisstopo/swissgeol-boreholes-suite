@@ -59,41 +59,17 @@ export const MapView = ({ displayErrorMessage }: MapViewProps) => {
     setQueryState,
     mapResolution,
     mapCenter,
-    saveFilterParamsInSession,
-    restoreMapParamsFromSession,
-    saveTableParamsInSession,
-    restoreTableParamsFromSession,
-    restoreFilterParamsFromSession,
-    saveLegendParamsInSession,
-    restoreLegendParamsFromSession,
+    setMapView,
+    restoreParamsFromSession,
   } = useBoreholeUrlParams();
   const activeFilterRequest = useActiveFilterRequest();
   const { legendTheme, switchToNextTheme } = useLegendTheme();
 
+  // The overview's URL adapter keeps the session up to date, see saveOverviewParamsInSession.
   useEffect(() => {
-    // Not awaited: the effect returns its cleanup synchronously, the flag follows once the URL holds the restored params.
-    void Promise.all([
-      restoreTableParamsFromSession(),
-      restoreFilterParamsFromSession(),
-      restoreMapParamsFromSession(),
-      restoreLegendParamsFromSession(),
-    ]).finally(() => setSessionRestored(true));
-
-    return () => {
-      // On unmount: persist current state to sessionStorage.
-      saveFilterParamsInSession();
-      saveTableParamsInSession();
-      saveLegendParamsInSession();
-    };
-  }, [
-    restoreTableParamsFromSession,
-    restoreFilterParamsFromSession,
-    restoreMapParamsFromSession,
-    restoreLegendParamsFromSession,
-    saveFilterParamsInSession,
-    saveTableParamsInSession,
-    saveLegendParamsInSession,
-  ]);
+    // Not awaited: an effect cannot be async, the flag follows once the URL holds the restored params.
+    void restoreParamsFromSession().finally(() => setSessionRestored(true));
+  }, [restoreParamsFromSession]);
 
   const { overlays } = useMapOverlays();
 
@@ -192,6 +168,7 @@ export const MapView = ({ displayErrorMessage }: MapViewProps) => {
           }}
           mapResolution={mapResolution}
           mapCenter={mapCenter}
+          onViewChange={setMapView}
           polygonSelectionEnabled={polygonSelectionEnabled}
           setPolygonSelectionEnabled={setPolygonSelectionEnabled}
           filterPolygon={filterPolygon}

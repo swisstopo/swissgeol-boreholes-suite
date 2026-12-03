@@ -15,6 +15,7 @@
 - The polygon filter is kept in the URL like all other filters, so it survives a page reload and can be shared as a link. Polygons are drawn by clicking; freehand drawing with the Shift key is no longer available. A polygon reaching outside the map area is not applied; a message asks to draw it again and the previous polygon stays. Double-clicking the map no longer zooms in, so a polygon can be finished with a double-click.
 - The borehole filter API (`POST /api/v2/borehole/filter`, `/filter/stats` and `/suggest`) no longer accepts `ids`. `polygon` takes LV95 (EPSG:2056) coordinates; a geometry that is not a polygon or lies outside Switzerland is rejected with 400 Bad Request.
 - Paging and sorting the borehole table in the overview no longer reload the map.
+- The URL of the overview follows the map while panning and zooming, so a shared link opens the same map section. A link to the overview shows only what it contains; filters, table settings and map section from earlier visits in the same browser tab are restored only when returning to the overview from a borehole or the settings.
 - The borehole filter API (`POST /api/v2/borehole/filter`) no longer returns `geoJson`. The map features of the filtered boreholes come from the new `POST /api/v2/borehole/filter/map`, which takes the same filter criteria without paging and ordering.
 - The borehole API (`GET /api/v2/borehole/{id}`) no longer returns the borehole's child data (stratigraphies, completions, sections, observations, attachments, log runs, borehole geometry and the workflow history). It returns a new `availability` object that tells which kinds of child data exist; each kind is still available from its own endpoint. `PUT /api/v2/borehole` answers 204 No Content instead of returning the borehole.
 
@@ -25,6 +26,7 @@
 - The description field in the lithological description modal and the facies description modal is now higher.
 - Extracting a stratigraphy again from the same profile now also shows the first page of the first extracted stratigraphy in the preview. Before, the preview stayed on the first page of the profile until the application was reloaded.
 - A failed stratigraphy extraction is no longer started again on its own when returning to the browser tab or when the network connection comes back. Extracting again is up to the user.
+- Reloading the overview keeps the map section, the filters and the table page as they were shown. Before, a reload could show a map section from an earlier visit that no longer matched the active filters, or an earlier table page.
 
 ## v2.2.115 - 2026-11-16
 
