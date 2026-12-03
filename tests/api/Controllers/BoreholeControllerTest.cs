@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using NetTopologySuite.Features;
 using NetTopologySuite.Geometries;
+using System.ComponentModel.DataAnnotations;
 using static BDMS.Helpers;
 
 namespace BDMS.Controllers;
@@ -1076,7 +1077,7 @@ public class BoreholeControllerTest
             .Setup(x => x.GetFilterStatsAsync(It.IsAny<FilterRequest?>(), It.IsAny<User>()))
             .ReturnsAsync(new FilterStatsResponse());
         filterServiceMock
-            .Setup(x => x.GetSuggestionsAsync(BoreholeSuggestionField.OriginalName, "test", 10, It.IsAny<FilterRequest?>(), It.IsAny<User>()))
+            .Setup(x => x.GetSuggestionsAsync(BoreholeSuggestionField.OriginalName, "test", 10, It.IsAny<FilterRequest?>(), It.IsAny<User>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<BoreholeSuggestion>());
         filterServiceMock
             .Setup(x => x.GetMapFeaturesAsync(It.IsAny<BoreholeFilterCriteria?>(), It.IsAny<User>()))
@@ -1090,7 +1091,7 @@ public class BoreholeControllerTest
         filterServiceMock.Verify(x => x.FilterBoreholesAsync(It.Is<FilterRequest>(r => r.Polygon == polygon), It.IsAny<User>()), Times.Once);
         filterServiceMock.Verify(x => x.GetFilterStatsAsync(It.Is<FilterRequest?>(r => r != null && r.Polygon == polygon), It.IsAny<User>()), Times.Once);
         filterServiceMock.Verify(
-            x => x.GetSuggestionsAsync(BoreholeSuggestionField.OriginalName, "test", 10, It.Is<FilterRequest?>(r => r != null && r.Polygon == polygon), It.IsAny<User>()),
+            x => x.GetSuggestionsAsync(BoreholeSuggestionField.OriginalName, "test", 10, It.Is<FilterRequest?>(r => r != null && r.Polygon == polygon), It.IsAny<User>(), It.IsAny<CancellationToken>()),
             Times.Once);
         filterServiceMock.Verify(x => x.GetMapFeaturesAsync(It.Is<BoreholeFilterCriteria?>(c => c != null && c.Polygon == polygon), It.IsAny<User>()), Times.Once);
     }
@@ -1394,6 +1395,53 @@ public class BoreholeControllerTest
     }
 
     [TestMethod]
+    public async Task SuggestRejectsQueryLongerThanTextFilterLimit()
+    {
+        var query = new string('a', BoreholeFilterCriteria.MaxTextFilterLength + 1);
+        var result = await controller.SuggestAsync(BoreholeSuggestionField.OriginalName, query: query, limit: 10);
+        ActionResultAssert.IsBadRequest(result.Result);
+    }
+
+    [TestMethod]
+    public async Task SuggestPassesRequestAbortedTokenToService()
+    {
+        using var aborted = new CancellationTokenSource();
+        CancellationToken capturedToken = default;
+        filterServiceMock
+            .Setup(x => x.GetSuggestionsAsync(
+                BoreholeSuggestionField.OriginalName, "test", 10, It.IsAny<FilterRequest?>(), It.IsAny<User>(), It.IsAny<CancellationToken>()))
+            .Callback<BoreholeSuggestionField, string, int, FilterRequest?, User, CancellationToken>(
+                (_, _, _, _, _, token) => capturedToken = token)
+            .ReturnsAsync(new List<BoreholeSuggestion>());
+
+        await controller.SuggestAsync(BoreholeSuggestionField.OriginalName, query: "test", limit: 10, cancellationToken: aborted.Token);
+
+        Assert.AreEqual(aborted.Token, capturedToken);
+    }
+
+    [TestMethod]
+    [DataRow(nameof(BoreholeFilterCriteria.OriginalName))]
+    [DataRow(nameof(BoreholeFilterCriteria.ProjectName))]
+    [DataRow(nameof(BoreholeFilterCriteria.Name))]
+    [DataRow(nameof(BoreholeFilterCriteria.IdentifierValue))]
+    public void TextFiltersAcceptAtMostTheTextFilterLimit(string propertyName)
+    {
+        var property = typeof(BoreholeFilterCriteria).GetProperty(propertyName);
+        Assert.IsNotNull(property);
+        var atLimit = new FilterRequest();
+        property.SetValue(atLimit, new string('a', BoreholeFilterCriteria.MaxTextFilterLength));
+        var overLimit = new FilterRequest();
+        property.SetValue(overLimit, new string('a', BoreholeFilterCriteria.MaxTextFilterLength + 1));
+
+        Assert.IsTrue(IsValid(atLimit), $"{propertyName} at the limit");
+        Assert.IsFalse(IsValid(overLimit), $"{propertyName} over the limit");
+    }
+
+    // The same data annotation validation ASP.NET Core runs on a request body before the action.
+    private static bool IsValid(object model) =>
+        Validator.TryValidateObject(model, new ValidationContext(model), new List<ValidationResult>(), validateAllProperties: true);
+
+    [TestMethod]
     public async Task SuggestForwardsFilterRequestToService()
     {
         var filterRequest = new FilterRequest
@@ -1409,9 +1457,10 @@ public class BoreholeControllerTest
                 "abcd",
                 10,
                 It.IsAny<FilterRequest?>(),
-                It.IsAny<User>()))
-            .Callback<BoreholeSuggestionField, string, int, FilterRequest?, User>(
-                (_, _, _, req, _) => capturedRequest = req)
+                It.IsAny<User>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<BoreholeSuggestionField, string, int, FilterRequest?, User, CancellationToken>(
+                (_, _, _, req, _, _) => capturedRequest = req)
             .ReturnsAsync(new List<BoreholeSuggestion> { new("abcde", 3) });
 
         var result = await controller.SuggestAsync(

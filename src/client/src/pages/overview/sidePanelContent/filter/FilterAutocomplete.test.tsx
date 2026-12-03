@@ -39,13 +39,13 @@ describe("FilterAutocomplete", () => {
 
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "ID" } });
 
-    await waitFor(() =>
-      expect(fetchApiV2WithApiError).toHaveBeenCalledWith(
-        "borehole/suggest?field=identifierValue&query=ID&limit=10",
-        "POST",
-        null,
-      ),
-    );
+    await waitFor(() => expect(fetchApiV2WithApiError).toHaveBeenCalled());
+    const [url, method, payload, signal] = vi.mocked(fetchApiV2WithApiError).mock.lastCall ?? [];
+    expect(url).toBe("borehole/suggest?field=identifierValue&query=ID&limit=10");
+    expect(method).toBe("POST");
+    expect(payload).toBeNull();
+    // The query's abort signal is passed on, so typing on cancels the request.
+    expect(signal?.aborted).toBe(false);
     expect(await screen.findByText("ID-7")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
   });

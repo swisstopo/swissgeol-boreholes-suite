@@ -19,28 +19,23 @@ internal sealed class TextFilterPatterns
     /// </summary>
     public const string LikeEscapeCharacter = "\\";
 
-    /// <summary>
-    /// A PostgreSQL character class for one character that is neither letter nor digit, to remove
-    /// separators from stored values before comparing them with <see cref="WithoutSeparators"/>.
-    /// </summary>
-    public const string SeparatorCharacter = $"[^[:alnum:]{Latin1Letters}]";
-
     // [:alpha:] and [:alnum:] hold only ASCII letters under a C character classification, so the
     // Latin-1 letters are listed explicitly: umlauts and accented letters count as letters whatever the locale.
     private const string Latin1Letters = "À-ÖØ-öø-ÿ";
     private const string Letter = $"[[:alpha:]{Latin1Letters}]";
     private const string Digit = "[[:digit:]]";
+    private const string Separator = $"[^[:alnum:]{Latin1Letters}]";
 
     // The characters PostgreSQL's regular expressions treat as special; every other character is literal.
     private const string RegexMetacharacters = @"\^$.|?*+()[]{}";
 
-    private TextFilterPatterns(string wordBoundary, string exactLike, string prefixLike, string containsLike, string withoutSeparators)
+    private TextFilterPatterns(string wordBoundary, string exactLike, string prefixLike, string containsLike, string? equalWithoutSeparators)
     {
         WordBoundary = wordBoundary;
         ExactLike = exactLike;
         PrefixLike = prefixLike;
         ContainsLike = containsLike;
-        WithoutSeparators = withoutSeparators;
+        EqualWithoutSeparators = equalWithoutSeparators;
     }
 
     /// <summary>
@@ -64,9 +59,15 @@ internal sealed class TextFilterPatterns
     public string ContainsLike { get; }
 
     /// <summary>
-    /// Gets the typed text without the characters that are neither letter nor digit; empty if none are left.
+    /// Gets the PostgreSQL regular expression that matches a whole value equal to the typed text once the
+    /// characters that are neither letter nor digit are removed from both, to be matched case-insensitively;
+    /// <see langword="null"/> if the typed text holds no letter or digit.
     /// </summary>
-    public string WithoutSeparators { get; }
+    /// <remarks>
+    /// A regular expression with optional separators between the letters and digits, because the
+    /// database's regexp_replace removes only the first separator unless told otherwise.
+    /// </remarks>
+    public string? EqualWithoutSeparators { get; }
 
     /// <summary>
     /// Builds the patterns for <paramref name="typedText"/>, ignoring white space around it.
@@ -84,7 +85,16 @@ internal sealed class TextFilterPatterns
             escapedForLike,
             $"{escapedForLike}%",
             $"%{escapedForLike}%",
-            string.Concat(text.Where(char.IsLetterOrDigit)));
+            EqualWithoutSeparatorsPattern(text));
+    }
+
+    // Letters and digits are never regular expression metacharacters, so they need no escaping.
+    private static string? EqualWithoutSeparatorsPattern(string text)
+    {
+        var lettersAndDigits = text.Where(char.IsLetterOrDigit).ToList();
+        if (lettersAndDigits.Count == 0) return null;
+
+        return $"^{Separator}*" + string.Concat(lettersAndDigits.Select(c => $"{c}{Separator}*")) + "$";
     }
 
     private static string BoundaryBefore(char first) =>

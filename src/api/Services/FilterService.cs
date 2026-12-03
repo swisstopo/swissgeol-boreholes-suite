@@ -183,19 +183,20 @@ public class FilterService : IFilterService
         string query,
         int limit,
         FilterRequest? filterRequest,
-        User user)
+        User user,
+        CancellationToken cancellationToken = default)
     {
         var rows = QuerySuggestionRows(field, filterRequest, user);
         var candidates = await QueryRankedCandidates(rows, TextFilterPatterns.From(query))
             .Take(limit)
-            .ToListAsync()
+            .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
         var suggestions = new List<RankedSuggestion>(candidates.Count);
         foreach (var candidate in candidates)
         {
             // One after the other: a DbContext runs one query at a time.
-            var count = await CountWordBoundaryMatchesAsync(rows, candidate.Value).ConfigureAwait(false);
+            var count = await CountWordBoundaryMatchesAsync(rows, candidate.Value, cancellationToken).ConfigureAwait(false);
             suggestions.Add(new RankedSuggestion(candidate.Value, RankOf(candidate), count));
         }
 
@@ -275,11 +276,13 @@ public class FilterService : IFilterService
     /// </summary>
     private static IQueryable<SuggestionCandidate> QueryRankedCandidates(IQueryable<SuggestionRow> rows, TextFilterPatterns patterns)
     {
-        var withoutSeparators = patterns.WithoutSeparators;
-        var hasLetterOrDigit = withoutSeparators.Length > 0;
-        var candidates = rows
-            .Where(r => EF.Functions.ILike(r.Value, patterns.ContainsLike, TextFilterPatterns.LikeEscapeCharacter)
-                || (hasLetterOrDigit && EF.Functions.ILike(Regex.Replace(r.Value, TextFilterPatterns.SeparatorCharacter, string.Empty), withoutSeparators)))
+        var equalWithoutSeparators = patterns.EqualWithoutSeparators;
+        var matchingRows = equalWithoutSeparators is null
+            ? rows.Where(r => EF.Functions.ILike(r.Value, patterns.ContainsLike, TextFilterPatterns.LikeEscapeCharacter))
+            : rows.Where(r => EF.Functions.ILike(r.Value, patterns.ContainsLike, TextFilterPatterns.LikeEscapeCharacter)
+                || Regex.IsMatch(r.Value, equalWithoutSeparators, RegexOptions.IgnoreCase));
+
+        var candidates = matchingRows
             .GroupBy(r => r.Value)
             .Select(g => new SuggestionCandidate
             {
@@ -313,14 +316,14 @@ public class FilterService : IFilterService
     }
 
     // The count a suggestion shows: the boreholes the filter returns when the suggested value is picked.
-    private static Task<int> CountWordBoundaryMatchesAsync(IQueryable<SuggestionRow> rows, string value)
+    private static Task<int> CountWordBoundaryMatchesAsync(IQueryable<SuggestionRow> rows, string value, CancellationToken cancellationToken)
     {
         var pattern = TextFilterPatterns.From(value).WordBoundary;
         return rows
             .Where(r => Regex.IsMatch(r.Value, pattern, RegexOptions.IgnoreCase))
             .Select(r => r.BoreholeId)
             .Distinct()
-            .CountAsync();
+            .CountAsync(cancellationToken);
     }
 
     private IQueryable<Borehole> QueryVisibleBoreholes(User user)

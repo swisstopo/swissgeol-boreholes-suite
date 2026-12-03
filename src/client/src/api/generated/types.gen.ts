@@ -611,7 +611,7 @@ export type BoreholeFilterCriteria = {
    */
   identifierTypeId?: Array<number> | null;
   /**
-   * Gets or sets the identifier value substring filter (case-insensitive).
+   * Gets or sets the identifier value filter (case-insensitive).
    */
   identifierValue?: string | null;
   nationalInterest?: NullableBooleanFilterValue;
@@ -1276,7 +1276,7 @@ export type FilterRequest = {
    */
   identifierTypeId?: Array<number> | null;
   /**
-   * Gets or sets the identifier value substring filter (case-insensitive).
+   * Gets or sets the identifier value filter (case-insensitive).
    */
   identifierValue?: string | null;
   nationalInterest?: NullableBooleanFilterValue;
@@ -3866,7 +3866,7 @@ export type BoreholeFilterCriteriaWritable = {
    */
   identifierTypeId?: Array<number> | null;
   /**
-   * Gets or sets the identifier value substring filter (case-insensitive).
+   * Gets or sets the identifier value filter (case-insensitive).
    */
   identifierValue?: string | null;
   nationalInterest?: NullableBooleanFilterValue;
@@ -4367,7 +4367,7 @@ export type FilterRequestWritable = {
    */
   identifierTypeId?: Array<number> | null;
   /**
-   * Gets or sets the identifier value substring filter (case-insensitive).
+   * Gets or sets the identifier value filter (case-insensitive).
    */
   identifierValue?: string | null;
   nationalInterest?: NullableBooleanFilterValue;
@@ -6183,7 +6183,7 @@ export type PostApiVbyVersionBoreholeSuggestData = {
      */
     field?: BoreholeSuggestionField;
     /**
-     * The typed text; must hold at least 1 character.
+     * The typed text; must hold 1 to 200 characters.
      */
     query?: string;
     /**

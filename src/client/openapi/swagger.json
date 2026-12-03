@@ -695,7 +695,7 @@
           {
             "name": "query",
             "in": "query",
-            "description": "The typed text; must hold at least 1 character.",
+            "description": "The typed text; must hold 1 to 200 characters.",
             "schema": {
               "type": "string"
             }
@@ -7942,16 +7942,19 @@
             "$ref": "#/components/schemas/Geometry"
           },
           "originalName": {
+            "maxLength": 200,
             "type": "string",
             "description": "Gets or sets the original name filter.",
             "nullable": true
           },
           "projectName": {
+            "maxLength": 200,
             "type": "string",
             "description": "Gets or sets the project name filter.",
             "nullable": true
           },
           "name": {
+            "maxLength": 200,
             "type": "string",
             "description": "Gets or sets the alternate name filter.",
             "nullable": true
@@ -8112,8 +8115,9 @@
             "nullable": true
           },
           "identifierValue": {
+            "maxLength": 200,
             "type": "string",
-            "description": "Gets or sets the identifier value substring filter (case-insensitive).",
+            "description": "Gets or sets the identifier value filter (case-insensitive).",
             "nullable": true
           },
           "nationalInterest": {
@@ -9351,16 +9355,19 @@
             "$ref": "#/components/schemas/Geometry"
           },
           "originalName": {
+            "maxLength": 200,
             "type": "string",
             "description": "Gets or sets the original name filter.",
             "nullable": true
           },
           "projectName": {
+            "maxLength": 200,
             "type": "string",
             "description": "Gets or sets the project name filter.",
             "nullable": true
           },
           "name": {
+            "maxLength": 200,
             "type": "string",
             "description": "Gets or sets the alternate name filter.",
             "nullable": true
@@ -9521,8 +9528,9 @@
             "nullable": true
           },
           "identifierValue": {
+            "maxLength": 200,
             "type": "string",
-            "description": "Gets or sets the identifier value substring filter (case-insensitive).",
+            "description": "Gets or sets the identifier value filter (case-insensitive).",
             "nullable": true
           },
           "nationalInterest": {

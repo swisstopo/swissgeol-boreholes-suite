@@ -2128,6 +2128,19 @@ public class FilterServiceTest
     }
 
     [TestMethod]
+    public async Task GetSuggestionsRemovesEverySeparatorBeforeComparing()
+    {
+        var identifierTypeId = await GetFirstIdentifierTypeIdAsync();
+        await AddTextFilterTestBoreholesAsync(identifierTypeId, ("A-1-2", 1));
+
+        var suggestions = await filterService.GetSuggestionsAsync(
+            BoreholeSuggestionField.Name, "A12", 10, InTestCanton(new FilterRequest()), adminUser);
+
+        // Removing only the first separator would leave "A1-2", which does not equal the typed text.
+        CollectionAssert.AreEqual(new[] { "A-1-2 (1)" }, suggestions.Select(s => $"{s.Value} ({s.Count})").ToArray());
+    }
+
+    [TestMethod]
     public async Task GetSuggestionsForIdentifierValueMergesTypesAndRespectsSelectedTypes()
     {
         var typeIds = await context.Codelists

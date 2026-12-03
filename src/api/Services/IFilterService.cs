@@ -48,6 +48,7 @@ public interface IFilterService
     /// <param name="limit">Maximum number of suggestions to return.</param>
     /// <param name="filterRequest">The active filter request; may be null to compute unconstrained suggestions.</param>
     /// <param name="user">The user making the request.</param>
+    /// <param name="cancellationToken">Stops the remaining queries, one per suggestion, when the request is aborted.</param>
     /// <returns>Suggestions ordered by rank, then by descending count. Each count is the number of boreholes the filter returns when the suggestion is picked.</returns>
-    Task<IList<BoreholeSuggestion>> GetSuggestionsAsync(BoreholeSuggestionField field, string query, int limit, FilterRequest? filterRequest, User user);
+    Task<IList<BoreholeSuggestion>> GetSuggestionsAsync(BoreholeSuggestionField field, string query, int limit, FilterRequest? filterRequest, User user, CancellationToken cancellationToken = default);
 }
