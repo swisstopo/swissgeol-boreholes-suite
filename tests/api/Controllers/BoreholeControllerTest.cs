@@ -1420,6 +1420,45 @@ public class BoreholeControllerTest
     }
 
     [TestMethod]
+    public async Task SuggestAnswersClientClosedRequestWithoutLoggingWhenTheClientAborts()
+    {
+        using var aborted = new CancellationTokenSource();
+        await aborted.CancelAsync();
+
+        // The strict logger fails the test on any log call.
+        var abortedController = GetControllerWithLogger(new Mock<ILogger<BoreholeController>>(MockBehavior.Strict).Object);
+        abortedController.HttpContext.RequestAborted = aborted.Token;
+        SetupSuggestionsToThrow(new OperationCanceledException(aborted.Token));
+
+        var result = await abortedController.SuggestAsync(BoreholeSuggestionField.OriginalName, query: "test", limit: 10, cancellationToken: aborted.Token);
+
+        Assert.AreEqual(StatusCodes.Status499ClientClosedRequest, (result.Result as StatusCodeResult)?.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task SuggestLogsAndAnswersServerErrorWhenCancelledWithoutClientAbort()
+    {
+        var loggerMock = new Mock<ILogger<BoreholeController>>();
+        var controllerWithLogger = GetControllerWithLogger(loggerMock.Object);
+        SetupSuggestionsToThrow(new OperationCanceledException());
+
+        var result = await controllerWithLogger.SuggestAsync(BoreholeSuggestionField.OriginalName, query: "test", limit: 10);
+
+        ActionResultAssert.IsInternalServerError(result.Result);
+        loggerMock.Verify(
+            l => l.Log(LogLevel.Warning, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), It.IsAny<Exception>(), (Func<It.IsAnyType, Exception, string>)It.IsAny<object>()),
+            Times.Once);
+    }
+
+    private BoreholeController GetControllerWithLogger(ILogger<BoreholeController> logger) =>
+        new(context, logger, boreholePermissionServiceMock.Object, filterServiceMock.Object) { ControllerContext = GetControllerContextAdmin() };
+
+    private void SetupSuggestionsToThrow(Exception exception) => filterServiceMock
+        .Setup(x => x.GetSuggestionsAsync(
+            BoreholeSuggestionField.OriginalName, "test", 10, It.IsAny<FilterRequest?>(), It.IsAny<User>(), It.IsAny<CancellationToken>()))
+        .ThrowsAsync(exception);
+
+    [TestMethod]
     [DataRow(nameof(BoreholeFilterCriteria.OriginalName))]
     [DataRow(nameof(BoreholeFilterCriteria.ProjectName))]
     [DataRow(nameof(BoreholeFilterCriteria.Name))]

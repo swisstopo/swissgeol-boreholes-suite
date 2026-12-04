@@ -1,7 +1,7 @@
 ﻿// @vitest-environment jsdom
 import { createElement, ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { fetchApiV2WithApiError } from "../../../../api/fetchApiV2.ts";
@@ -22,8 +22,9 @@ vi.mock("react-i18next", () => ({
 const renderIdentifierValueFilter = () => {
   const item = identifierSearchData.find(searchData => searchData.key === "identifierValue");
   if (!item) throw new Error("The identifier filter has no ID code field.");
+  const queryClient = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client: new QueryClient() }, children);
+    createElement(QueryClientProvider, { client: queryClient }, children);
   render(<FilterAutocomplete item={item} filterValue={null} onUpdate={vi.fn()} />, { wrapper });
 };
 
@@ -44,9 +45,15 @@ describe("FilterAutocomplete", () => {
     expect(url).toBe("borehole/suggest?field=identifierValue&query=ID&limit=10");
     expect(method).toBe("POST");
     expect(payload).toBeNull();
-    // The query's abort signal is passed on, so typing on cancels the request.
+    // The fetch gets the query's abort signal, which TanStack Query aborts once the user has typed past it.
     expect(signal?.aborted).toBe(false);
-    expect(await screen.findByText("ID-7")).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
+    const option = await screen.findByRole("option", { name: /ID-7/ });
+    expect(within(option).getByText("3")).toBeInTheDocument();
+  });
+
+  it("limits the typed text to the length the API accepts", () => {
+    renderIdentifierValueFilter();
+
+    expect(screen.getByRole("combobox")).toHaveAttribute("maxlength", "200");
   });
 });

@@ -12,6 +12,9 @@ import { SearchData } from "./filterData/filterInterfaces";
 import { FilterLabel } from "./FilterLabel.tsx";
 import { plainTextCodec, useFilterText } from "./useFilterText.ts";
 
+// The API rejects longer text filters with 400 Bad Request (BoreholeFilterCriteria.MaxTextFilterLength).
+const maxTextFilterLength = 200;
+
 interface FilterAutocompleteProps {
   item: SearchData;
   filterValue: string | null;
@@ -96,6 +99,7 @@ export const FilterAutocomplete: FC<FilterAutocompleteProps> = ({ item, filterVa
             slotProps={{
               htmlInput: {
                 ...params.inputProps,
+                maxLength: maxTextFilterLength,
                 "aria-labelledby": item.label ? titleId : undefined,
                 "data-cy": `${item.key}-formInput`,
               },
