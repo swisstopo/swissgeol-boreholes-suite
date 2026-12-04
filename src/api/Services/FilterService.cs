@@ -314,16 +314,22 @@ public class FilterService : IFilterService
 
     /// <summary>
     /// Counts, for each value, the boreholes the filter returns when that suggested value is picked.
-    /// One query matches every row against the patterns of all values, so the rows are scanned once.
+    /// One query matches the rows against the patterns of all values, so the rows are scanned once.
     /// </summary>
+    /// <remarks>
+    /// A word-boundary match always contains the value, so the query first keeps the rows that contain one
+    /// of the values, a cheap ILIKE, and runs the regular expressions only on those.
+    /// </remarks>
     private static async Task<IReadOnlyDictionary<string, int>> CountWordBoundaryMatchesAsync(
         IQueryable<SuggestionRow> rows,
         IReadOnlyCollection<string> values,
         CancellationToken cancellationToken)
     {
-        var patternByValue = values.ToDictionary(v => v, v => TextFilterPatterns.From(v).WordBoundary);
-        var patterns = patternByValue.Values.Distinct().ToList();
+        var patternsByValue = values.ToDictionary(v => v, TextFilterPatterns.From);
+        var patterns = patternsByValue.Values.Select(p => p.WordBoundary).Distinct().ToList();
+        var containsLikes = patternsByValue.Values.Select(p => p.ContainsLike).Distinct().ToList();
         var countByPattern = await rows
+            .Where(r => containsLikes.Any(like => EF.Functions.ILike(r.Value, like)))
             .SelectMany(
                 r => patterns.Where(p => Regex.IsMatch(r.Value, p, RegexOptions.IgnoreCase)),
                 (r, p) => new { Pattern = p, r.BoreholeId })
@@ -332,7 +338,7 @@ public class FilterService : IFilterService
             .ToDictionaryAsync(g => g.Pattern, g => g.Count, cancellationToken)
             .ConfigureAwait(false);
 
-        return patternByValue.ToDictionary(e => e.Key, e => countByPattern.GetValueOrDefault(e.Value));
+        return patternsByValue.ToDictionary(e => e.Key, e => countByPattern.GetValueOrDefault(e.Value.WordBoundary));
     }
 
     private IQueryable<Borehole> QueryVisibleBoreholes(User user)
