@@ -369,23 +369,27 @@ public class BoreholeController : BoreholeControllerBase<Borehole>
     }
 
     /// <summary>
-    /// Returns autocomplete suggestions for a borehole text column. When a
-    /// <paramref name="filterRequest"/> is supplied, suggestions are restricted to boreholes
+    /// Returns ranked suggestions for a borehole text filter. Values equal to the typed text come first,
+    /// then word-boundary matches, values starting with the typed text, values containing it, and values
+    /// equal to it once separators are removed. Each suggestion counts the boreholes the filter returns
+    /// when it is picked. When a <paramref name="filterRequest"/> is supplied, suggestions are restricted to boreholes
     /// matching every active filter except the filter on the field being autocompleted, so the
     /// user can refine that field's value (filter-exclusion on the self-field).
     /// </summary>
-    /// <param name="field">The borehole column to search (originalName, projectName, or name).</param>
-    /// <param name="query">The prefix string to match against; must be at least 2 characters.</param>
+    /// <param name="field">The text filter to suggest values for (originalName, projectName, name or identifierValue).</param>
+    /// <param name="query">The typed text; must hold 1 to 200 characters.</param>
     /// <param name="limit">Maximum number of suggestions to return (1–50, default 10).</param>
     /// <param name="filterRequest">The active filter request body; may be null/empty to compute suggestions over all boreholes the caller can see.</param>
-    /// <returns>A list of <see cref="BoreholeSuggestion"/> ordered by frequency then value.</returns>
+    /// <param name="cancellationToken">Stops the remaining suggestion queries when the client aborts the request.</param>
+    /// <returns>A list of <see cref="BoreholeSuggestion"/> ordered by rank, then by count.</returns>
     [HttpPost("suggest")]
     [Authorize(Policy = PolicyNames.Viewer)]
     public async Task<ActionResult<IList<BoreholeSuggestion>>> SuggestAsync(
         [FromQuery] BoreholeSuggestionField field,
         [FromQuery] string? query,
         [FromQuery] int limit = 10,
-        [FromBody] FilterRequest? filterRequest = null)
+        [FromBody] FilterRequest? filterRequest = null,
+        CancellationToken cancellationToken = default)
     {
         const int minQueryLength = 1;
         const int maxLimit = 50;
@@ -393,6 +397,11 @@ public class BoreholeController : BoreholeControllerBase<Borehole>
         if (string.IsNullOrWhiteSpace(query) || query.Length < minQueryLength)
         {
             return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid query", detail: $"'query' must be at least {minQueryLength} characters.");
+        }
+
+        if (query.Length > BoreholeFilterCriteria.MaxTextFilterLength)
+        {
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid query", detail: $"'query' must be at most {BoreholeFilterCriteria.MaxTextFilterLength} characters.");
         }
 
         if (limit < 1 || limit > maxLimit)
@@ -404,7 +413,7 @@ public class BoreholeController : BoreholeControllerBase<Borehole>
 
         return await ExecuteAsAuthenticatedUserAsync(
             "computing borehole suggestions",
-            user => filterService.GetSuggestionsAsync(field, query!, limit, filterRequest, user)).ConfigureAwait(false);
+            user => filterService.GetSuggestionsAsync(field, query, limit, filterRequest, user, cancellationToken)).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -608,6 +617,11 @@ public class BoreholeController : BoreholeControllerBase<Borehole>
 
             var result = await operation(user).ConfigureAwait(false);
             return Ok(result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            // The client is gone and never reads the response, so this is no error to log.
+            return StatusCode(StatusCodes.Status499ClientClosedRequest);
         }
         catch (Exception ex)
         {

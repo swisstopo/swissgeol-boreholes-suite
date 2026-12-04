@@ -440,28 +440,34 @@ describe("Search filter tests", () => {
   });
 
   it("filters boreholes by identifier value only", () => {
+    // Seeded ID codes never hold a hyphen, so only the boreholes created here can match.
+    createBorehole({ originalName: "ID_CODE_WHOLE", boreholeCodelists: [{ codelistId: 100000000, value: "8C-77" }] });
+    createBorehole({ originalName: "ID_CODE_WORD", boreholeCodelists: [{ codelistId: 100000000, value: "AB 8C-77" }] });
+    createBorehole({ originalName: "ID_CODE_LONGER", boreholeCodelists: [{ codelistId: 100000000, value: "8C-771" }] });
     openFilter("IDs");
-    cy.dataCy(`identifierValue-formInput`).type("8c{enter}", { delay: 10 });
-    cy.url().should("include", "identifierValue=8c");
+    cy.dataCy(`identifierValue-formInput`).type("8C-77{enter}", { delay: 10 });
+    cy.url().should("include", "identifierValue=8C-77");
     cy.dataCy("filter-chip-identifierValue").should("exist");
     cy.dataCy("boreholes-number-preview").should("have.text", "2");
   });
 
   it("filters boreholes by identifier type and value combined", () => {
+    createBorehole({ originalName: "ID_CODE_CANTON", boreholeCodelists: [{ codelistId: 100000005, value: "8C-77" }] });
+    createBorehole({ originalName: "ID_CODE_GEODIN", boreholeCodelists: [{ codelistId: 100000000, value: "8C-77" }] });
     openFilter("IDs");
     cy.dataCy("identifierTypeId-button-100000005").click(); // canton ID
-    cy.dataCy("boreholes-number-preview").should("have.text", "48");
-    cy.dataCy(`identifierValue-formInput`).type("8{enter}", { delay: 10 });
-    cy.url().should("include", "identifierTypeId=100000005").and("include", "identifierValue=8");
+    cy.dataCy("boreholes-number-preview").should("have.text", "49");
+    cy.dataCy(`identifierValue-formInput`).type("8C-77{enter}", { delay: 10 });
+    cy.url().should("include", "identifierTypeId=100000005").and("include", "identifierValue=8C-77");
     // Both chips visible.
     cy.dataCy("filter-chip-identifierTypeId-100000005").should("exist");
     cy.dataCy("filter-chip-identifierValue").should("exist");
-    cy.dataCy("boreholes-number-preview").should("have.text", "13");
+    cy.dataCy("boreholes-number-preview").should("have.text", "1");
     //removing the identifier type chip clears only the value field
     cy.dataCy("filter-chip-identifierTypeId-100000005").within(() => {
       cy.get("svg").click();
     });
-    cy.dataCy("boreholes-number-preview").should("have.text", "60");
+    cy.dataCy("boreholes-number-preview").should("have.text", "2");
     cy.url().should("include", "identifierValue=").and("not.include", "identifierTypeId=");
   });
 });

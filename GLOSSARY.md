@@ -33,3 +33,23 @@ _Avoid_: Deep link, URL params
 **Restored filters**:
 The filters brought back from the browser session when the overview opens with no filters in its address.
 _Avoid_: Saved filters, session params
+
+**Text filter**:
+One of the four free-text filters of the overview: name, original name, project name and ID code.
+_Avoid_: Search field, text search
+
+**Word-boundary match**:
+How a text filter matches: the typed text appears in the value, and neither end of it cuts into a word, where a word ends at a character that is neither letter nor digit or at a change between letter and digit. `B1` matches `B1/2`, `KB B1` and `B1a`, but not `B12` or `GB12`.
+_Avoid_: Exact match, substring match, partial match
+
+**Suggestion**:
+A value offered in a text filter's dropdown while typing, shown with the number of boreholes the filter returns if it is picked.
+_Avoid_: Autocomplete option, Vorschlag
+
+**Name**:
+The name a borehole is listed under in the overview, distinct from its original name and its project name.
+_Avoid_: Bohrname, alternate name
+
+**ID code**:
+The value of one of a borehole's identifiers; the ID type says which identifier it is.
+_Avoid_: ID-Wert, identifier value

@@ -13,6 +13,12 @@ namespace BDMS.Models;
 public class BoreholeFilterCriteria
 {
     /// <summary>
+    /// The maximum length of a text filter value. The database matches each text filter with a regular
+    /// expression built from the value, so the length bounds the work a single request can cause.
+    /// </summary>
+    public const int MaxTextFilterLength = 200;
+
+    /// <summary>
     /// Gets or sets the polygon geometry filter for spatial filtering.
     /// Boreholes within this geometry will be included.
     /// The coordinates are LV95 (EPSG:2056), unlike plain GeoJSON which defines WGS84.
@@ -23,16 +29,19 @@ public class BoreholeFilterCriteria
     /// <summary>
     /// Gets or sets the original name filter.
     /// </summary>
+    [MaxLength(MaxTextFilterLength)]
     public string? OriginalName { get; set; }
 
     /// <summary>
     /// Gets or sets the project name filter.
     /// </summary>
+    [MaxLength(MaxTextFilterLength)]
     public string? ProjectName { get; set; }
 
     /// <summary>
     /// Gets or sets the alternate name filter.
     /// </summary>
+    [MaxLength(MaxTextFilterLength)]
     public string? Name { get; set; }
 
     /// <summary>
@@ -147,8 +156,9 @@ public class BoreholeFilterCriteria
     public IEnumerable<int>? IdentifierTypeId { get; set; }
 
     /// <summary>
-    /// Gets or sets the identifier value substring filter (case-insensitive).
+    /// Gets or sets the identifier value filter (case-insensitive).
     /// </summary>
+    [MaxLength(MaxTextFilterLength)]
     public string? IdentifierValue { get; set; }
 
     /// <summary>

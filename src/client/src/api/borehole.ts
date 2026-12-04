@@ -393,7 +393,7 @@ export interface FilterStatsResponse {
   hasDocuments: BooleanCounts;
 }
 
-const BOREHOLE_SUGGESTION_FIELDS = ["originalName", "projectName", "name"] as const;
+const BOREHOLE_SUGGESTION_FIELDS = ["originalName", "projectName", "name", "identifierValue"] as const;
 export type BoreholeSuggestionField = (typeof BOREHOLE_SUGGESTION_FIELDS)[number];
 
 export const isBoreholeSuggestionField = (key: string): key is BoreholeSuggestionField =>
@@ -421,6 +421,7 @@ const fetchBoreholeSuggestions = (
   query: string,
   limit = 10,
   filterRequest?: FilterRequestSubmission,
+  signal?: AbortSignal,
 ): Promise<BoreholeSuggestion[]> => {
   const params = new URLSearchParams({
     field,
@@ -431,6 +432,7 @@ const fetchBoreholeSuggestions = (
     `borehole/suggest?${params.toString()}`,
     "POST",
     filterRequest ?? null,
+    signal,
   );
 };
 
@@ -576,7 +578,8 @@ export const useBoreholeSuggestions = (
   const filterRequestSubmission = filterRequest ? toFilterRequestSubmission(filterRequest) : undefined;
   return useQuery<BoreholeSuggestion[]>({
     queryKey: ["borehole-suggestions", field, query, filterRequestSubmission],
-    queryFn: () => fetchBoreholeSuggestions(field, query, 10, filterRequestSubmission),
+    // The signal lets TanStack Query abort a request the user has typed past; the server then stops its queries.
+    queryFn: ({ signal }) => fetchBoreholeSuggestions(field, query, 10, filterRequestSubmission, signal),
     enabled: fetchEnabled,
     retry: false, // Don't retry on failure, as suggestions are a nice-to-have feature and retries will race with user input changes.
   });

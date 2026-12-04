@@ -37,16 +37,18 @@ public interface IFilterService
     Task<FilterStatsResponse> GetFilterStatsAsync(FilterRequest? filterRequest, User user);
 
     /// <summary>
-    /// Returns autocomplete suggestions for a borehole text column. Suggestions are drawn from
-    /// boreholes matching the active <paramref name="filterRequest"/>, except the filter on the
-    /// <paramref name="field"/> being autocompleted is excluded. When no
-    /// filter is supplied only the user's workgroup permissions constrain the result set.
+    /// Returns ranked suggestions for a borehole text filter: values equal to the typed text first, then
+    /// word-boundary matches, values starting with the typed text, values containing it, and values equal
+    /// to it once separators are removed. Suggestions are drawn from boreholes matching the active
+    /// <paramref name="filterRequest"/>, except the filter on the <paramref name="field"/> being autocompleted
+    /// is excluded. When no filter is supplied only the user's workgroup permissions constrain the result set.
     /// </summary>
-    /// <param name="field">The borehole column to search.</param>
-    /// <param name="query">The prefix to match against (case-insensitive).</param>
+    /// <param name="field">The text filter to suggest values for.</param>
+    /// <param name="query">The typed text (case-insensitive).</param>
     /// <param name="limit">Maximum number of suggestions to return.</param>
     /// <param name="filterRequest">The active filter request; may be null to compute unconstrained suggestions.</param>
     /// <param name="user">The user making the request.</param>
-    /// <returns>Suggestions ordered by descending count then value.</returns>
-    Task<IList<BoreholeSuggestion>> GetSuggestionsAsync(BoreholeSuggestionField field, string query, int limit, FilterRequest? filterRequest, User user);
+    /// <param name="cancellationToken">Stops the remaining queries, one per suggestion, when the request is aborted.</param>
+    /// <returns>Suggestions ordered by rank, then by descending count. Each count is the number of boreholes the filter returns when the suggestion is picked.</returns>
+    Task<IList<BoreholeSuggestion>> GetSuggestionsAsync(BoreholeSuggestionField field, string query, int limit, FilterRequest? filterRequest, User user, CancellationToken cancellationToken = default);
 }

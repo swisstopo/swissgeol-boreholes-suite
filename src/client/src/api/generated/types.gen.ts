@@ -611,7 +611,7 @@ export type BoreholeFilterCriteria = {
    */
   identifierTypeId?: Array<number> | null;
   /**
-   * Gets or sets the identifier value substring filter (case-insensitive).
+   * Gets or sets the identifier value filter (case-insensitive).
    */
   identifierValue?: string | null;
   nationalInterest?: NullableBooleanFilterValue;
@@ -719,10 +719,10 @@ export type BoreholeSuggestion = {
 };
 
 /**
- * The set of borehole text columns that support suggestions.
- * Bound from the query string as camelCase ("originalName", "projectName", "name").
+ * The borehole text filters that support suggestions.
+ * Bound from the query string as camelCase ("originalName", "projectName", "name", "identifierValue").
  */
-export type BoreholeSuggestionField = "OriginalName" | "ProjectName" | "Name";
+export type BoreholeSuggestionField = "OriginalName" | "ProjectName" | "Name" | "IdentifierValue";
 
 /**
  * Represents a Casing entity in the database.
@@ -1276,7 +1276,7 @@ export type FilterRequest = {
    */
   identifierTypeId?: Array<number> | null;
   /**
-   * Gets or sets the identifier value substring filter (case-insensitive).
+   * Gets or sets the identifier value filter (case-insensitive).
    */
   identifierValue?: string | null;
   nationalInterest?: NullableBooleanFilterValue;
@@ -3866,7 +3866,7 @@ export type BoreholeFilterCriteriaWritable = {
    */
   identifierTypeId?: Array<number> | null;
   /**
-   * Gets or sets the identifier value substring filter (case-insensitive).
+   * Gets or sets the identifier value filter (case-insensitive).
    */
   identifierValue?: string | null;
   nationalInterest?: NullableBooleanFilterValue;
@@ -4367,7 +4367,7 @@ export type FilterRequestWritable = {
    */
   identifierTypeId?: Array<number> | null;
   /**
-   * Gets or sets the identifier value substring filter (case-insensitive).
+   * Gets or sets the identifier value filter (case-insensitive).
    */
   identifierValue?: string | null;
   nationalInterest?: NullableBooleanFilterValue;
@@ -6179,11 +6179,11 @@ export type PostApiVbyVersionBoreholeSuggestData = {
   };
   query?: {
     /**
-     * The borehole column to search (originalName, projectName, or name).
+     * The text filter to suggest values for (originalName, projectName, name or identifierValue).
      */
     field?: BoreholeSuggestionField;
     /**
-     * The prefix string to match against; must be at least 2 characters.
+     * The typed text; must hold 1 to 200 characters.
      */
     query?: string;
     /**

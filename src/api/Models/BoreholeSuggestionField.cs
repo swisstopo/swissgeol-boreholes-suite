@@ -3,8 +3,8 @@
 namespace BDMS.Models;
 
 /// <summary>
-/// The set of borehole text columns that support suggestions.
-/// Bound from the query string as camelCase ("originalName", "projectName", "name").
+/// The borehole text filters that support suggestions.
+/// Bound from the query string as camelCase ("originalName", "projectName", "name", "identifierValue").
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum BoreholeSuggestionField
@@ -12,4 +12,5 @@ public enum BoreholeSuggestionField
     OriginalName,
     ProjectName,
     Name,
+    IdentifierValue,
 }
