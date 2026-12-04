@@ -66,7 +66,7 @@ const pulseRingGap = 1;
 const getPulseRingRadius = (feature: Feature) => getDrawnRadius(feature) + pulseRingGap;
 
 // Above this resolution the map shows clusters instead of the borehole symbols.
-const clusterResolution = 15;
+const clusterResolution = 60;
 
 const boreholeLayerName = "points";
 const clusterLayerName = "clusters";

@@ -126,7 +126,7 @@ export const MapLegend: FC<MapLegendProps> = ({ legendTheme, onSwitchTheme, onHi
     <Stack component="section" aria-label={t("legend")} data-cy="map-legend" sx={legendSx}>
       <Stack direction="row" sx={headerSx(expanded)}>
         <Stack direction="row" sx={headerActionsSx}>
-          <Tooltip title={switchThemeLabel}>
+          <Tooltip title={switchThemeLabel} placement="top">
             {/* The span keeps the tooltip working while the button is disabled. */}
             <span>
               <IconButton
@@ -143,7 +143,7 @@ export const MapLegend: FC<MapLegendProps> = ({ legendTheme, onSwitchTheme, onHi
           <Typography key={legendTheme.key} variant="body2" component="h2" sx={titleSx} data-cy="map-legend-title">
             {t(legendTheme.titleKey)}
           </Typography>
-          <Tooltip title={t("highlightBoreholes")}>
+          <Tooltip title={t("highlightBoreholes")} placement="top">
             <IconButton
               size="small"
               sx={legendButtonSx}
