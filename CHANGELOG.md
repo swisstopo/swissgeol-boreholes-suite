@@ -20,6 +20,7 @@
 - Number fields accept a comma as the decimal separator and turn it into a point. The depth filters in the overview show thousands separators like the borehole form.
 - Selected options in the overview's filter panel all look the same: a highlighted outline, as the yes and no options already had. Selected options of the other filters, such as workflow status or restriction, were filled before.
 - The borehole filter API (`POST /api/v2/borehole/filter`) no longer returns `geoJson`. The map features of the filtered boreholes come from the new `POST /api/v2/borehole/filter/map`, which takes the same filter criteria without paging and ordering.
+- When zooming in on the overview map, the clusters give way to the individual boreholes two zoom levels earlier.
 - The borehole API (`GET /api/v2/borehole/{id}`) no longer returns the borehole's child data (stratigraphies, completions, sections, observations, attachments, log runs, borehole geometry and the workflow history). It returns a new `availability` object that tells which kinds of child data exist; each kind is still available from its own endpoint. `PUT /api/v2/borehole` answers 204 No Content instead of returning the borehole.
 
 ### Fixed
