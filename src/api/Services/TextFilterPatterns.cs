@@ -20,11 +20,12 @@ internal sealed class TextFilterPatterns
     public const string LikeEscapeCharacter = "\\";
 
     // [:alpha:] and [:alnum:] hold only ASCII letters under a C character classification, so the
-    // Latin-1 letters are listed explicitly: umlauts and accented letters count as letters whatever the locale.
-    private const string Latin1Letters = "À-ÖØ-öø-ÿ";
-    private const string Letter = $"[[:alpha:]{Latin1Letters}]";
+    // Latin-1 letters are listed explicitly, plus Œ, œ and Ÿ, which French uses and Latin-1 lacks:
+    // umlauts and accented letters count as letters whatever the locale.
+    private const string NonAsciiLetters = "À-ÖØ-öø-ÿŒœŸ";
+    private const string Letter = $"[[:alpha:]{NonAsciiLetters}]";
     private const string Digit = "[[:digit:]]";
-    private const string Separator = $"[^[:alnum:]{Latin1Letters}]";
+    private const string Separator = $"[^[:alnum:]{NonAsciiLetters}]";
 
     // The characters PostgreSQL's regular expressions treat as special; every other character is literal.
     private const string RegexMetacharacters = @"\^$.|?*+()[]{}";

@@ -626,6 +626,9 @@ public class FilterServiceTest
     [DataRow("kb b1", "KB B1", true)]
     [DataRow(" B1 ", "B1", true)]
     [DataRow("Z", "Zürich", false)]
+    [DataRow("Gen", "Genève", false)]
+    [DataRow("Fran", "Français", false)]
+    [DataRow("C", "Cœuve", false)]
     public async Task TextFiltersMatchWholeWordsOnly(string typedText, string value, bool expectedMatch)
     {
         // A borehole holding exactly the typed text always matches, so the expected count is 2 or 1.
