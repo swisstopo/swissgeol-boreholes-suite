@@ -192,16 +192,13 @@ public class FilterService : IFilterService
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        var suggestions = new List<RankedSuggestion>(candidates.Count);
-        foreach (var candidate in candidates)
-        {
-            // One after the other: a DbContext runs one query at a time.
-            var count = await CountWordBoundaryMatchesAsync(rows, candidate.Value, cancellationToken).ConfigureAwait(false);
-            suggestions.Add(new RankedSuggestion(candidate.Value, RankOf(candidate), count));
-        }
+        if (candidates.Count == 0) return [];
+
+        var countByValue = await CountWordBoundaryMatchesAsync(rows, candidates.ConvertAll(c => c.Value), cancellationToken).ConfigureAwait(false);
 
         // OrderBy is stable, so values with equal counts keep the database's order by value.
-        return suggestions
+        return candidates
+            .Select(c => new RankedSuggestion(c.Value, RankOf(c), countByValue[c.Value]))
             .OrderBy(s => s.Rank)
             .ThenByDescending(s => s.Count)
             .Select(s => new BoreholeSuggestion(s.Value, s.Count))
@@ -315,15 +312,27 @@ public class FilterService : IFilterService
         return SuggestionRank.EqualWithoutSeparators;
     }
 
-    // The count a suggestion shows: the boreholes the filter returns when the suggested value is picked.
-    private static Task<int> CountWordBoundaryMatchesAsync(IQueryable<SuggestionRow> rows, string value, CancellationToken cancellationToken)
+    /// <summary>
+    /// Counts, for each value, the boreholes the filter returns when that suggested value is picked.
+    /// One query matches every row against the patterns of all values, so the rows are scanned once.
+    /// </summary>
+    private static async Task<IReadOnlyDictionary<string, int>> CountWordBoundaryMatchesAsync(
+        IQueryable<SuggestionRow> rows,
+        IReadOnlyCollection<string> values,
+        CancellationToken cancellationToken)
     {
-        var pattern = TextFilterPatterns.From(value).WordBoundary;
-        return rows
-            .Where(r => Regex.IsMatch(r.Value, pattern, RegexOptions.IgnoreCase))
-            .Select(r => r.BoreholeId)
-            .Distinct()
-            .CountAsync(cancellationToken);
+        var patternByValue = values.ToDictionary(v => v, v => TextFilterPatterns.From(v).WordBoundary);
+        var patterns = patternByValue.Values.Distinct().ToList();
+        var countByPattern = await rows
+            .SelectMany(
+                r => patterns.Where(p => Regex.IsMatch(r.Value, p, RegexOptions.IgnoreCase)),
+                (r, p) => new { Pattern = p, r.BoreholeId })
+            .GroupBy(m => m.Pattern)
+            .Select(g => new { Pattern = g.Key, Count = g.Select(m => m.BoreholeId).Distinct().Count() })
+            .ToDictionaryAsync(g => g.Pattern, g => g.Count, cancellationToken)
+            .ConfigureAwait(false);
+
+        return patternByValue.ToDictionary(e => e.Key, e => countByPattern.GetValueOrDefault(e.Value));
     }
 
     private IQueryable<Borehole> QueryVisibleBoreholes(User user)
