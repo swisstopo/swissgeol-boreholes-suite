@@ -1,5 +1,5 @@
 #!/bin/bash
-# This script gets all changelog entries from CHANGELOG.md since last release.
+# This script gets all changelog entries since last release from the given file, CHANGELOG.md by default.
 
 set -e
 
@@ -7,7 +7,7 @@ tempDir="$(mktemp -d)"
 tempFile=$tempDir/gh_release_notes.md
 
 # Get changelog entries since last release
-cat CHANGELOG.md | \
+cat "${1:-CHANGELOG.md}" | \
   grep -Pazo '(?s)(?<=\#{2} \[Unreleased\]\n{2}).*?(?=\n\#{2} v|$)' \
   > $tempFile
 
