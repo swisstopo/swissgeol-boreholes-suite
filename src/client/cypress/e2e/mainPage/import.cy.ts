@@ -176,8 +176,9 @@ describe("Test for importing boreholes.", () => {
   });
 
   it("exports and reimports boreholes with attachments", () => {
-    const boreholeName = "COLDWATERDRINK";
-    const boreholeName2 = "COLDWATERBATH";
+    // The underscore ends the word COLDWATER, so the original name filter below matches both boreholes.
+    const boreholeName = "COLDWATER_DRINK";
+    const boreholeName2 = "COLDWATER_BATH";
     createBorehole({
       originalName: boreholeName,
       name: boreholeName,
@@ -206,8 +207,8 @@ describe("Test for importing boreholes.", () => {
     showTableAndWaitForData();
 
     cy.dataCy("boreholes-number-preview").should("have.text", "2");
-    verifyRowContains("COLDWATERBATH", 0);
-    verifyRowContains("COLDWATERDRINK", 1);
+    verifyRowContains(boreholeName2, 0);
+    verifyRowContains(boreholeName, 1);
 
     cy.intercept("POST", "/api/v2/boreholeexport/zip").as("borehole_export_zip");
     checkAllVisibleRows();
@@ -241,9 +242,9 @@ describe("Test for importing boreholes.", () => {
         dropFileIntoImportDropzone(dataTransfer);
         cy.dataCy("import-button").click();
         cy.dataCy("boreholes-number-preview").should("have.text", "2");
-        verifyRowContains("COLDWATERBATH", 0);
-        verifyRowContains("COLDWATERDRINK", 1);
-        clickOnRowWithText("COLDWATERBATH");
+        verifyRowContains(boreholeName2, 0);
+        verifyRowContains(boreholeName, 1);
+        clickOnRowWithText(boreholeName2);
         navigateInSidebar(SidebarMenuItem.attachments);
         cy.wait("@getAllAttachments");
         cy.contains("NICEANDCOOL.txt");

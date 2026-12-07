@@ -682,12 +682,12 @@
         "tags": [
           "Borehole"
         ],
-        "summary": "Returns autocomplete suggestions for a borehole text column. When a\r\nfilterRequest is supplied, suggestions are restricted to boreholes\r\nmatching every active filter except the filter on the field being autocompleted, so the\r\nuser can refine that field's value (filter-exclusion on the self-field).",
+        "summary": "Returns ranked suggestions for a borehole text filter. Values equal to the typed text come first,\r\nthen word-boundary matches, values starting with the typed text, values containing it, and values\r\nequal to it once separators are removed. Each suggestion counts the boreholes the filter returns\r\nwhen it is picked. When a filterRequest is supplied, suggestions are restricted to boreholes\r\nmatching every active filter except the filter on the field being autocompleted, so the\r\nuser can refine that field's value (filter-exclusion on the self-field).",
         "parameters": [
           {
             "name": "field",
             "in": "query",
-            "description": "The borehole column to search (originalName, projectName, or name).",
+            "description": "The text filter to suggest values for (originalName, projectName, name or identifierValue).",
             "schema": {
               "$ref": "#/components/schemas/BoreholeSuggestionField"
             }
@@ -695,7 +695,7 @@
           {
             "name": "query",
             "in": "query",
-            "description": "The prefix string to match against; must be at least 2 characters.",
+            "description": "The typed text; must hold 1 to 200 characters.",
             "schema": {
               "type": "string"
             }
@@ -7942,16 +7942,19 @@
             "$ref": "#/components/schemas/Geometry"
           },
           "originalName": {
+            "maxLength": 200,
             "type": "string",
             "description": "Gets or sets the original name filter.",
             "nullable": true
           },
           "projectName": {
+            "maxLength": 200,
             "type": "string",
             "description": "Gets or sets the project name filter.",
             "nullable": true
           },
           "name": {
+            "maxLength": 200,
             "type": "string",
             "description": "Gets or sets the alternate name filter.",
             "nullable": true
@@ -8112,8 +8115,9 @@
             "nullable": true
           },
           "identifierValue": {
+            "maxLength": 200,
             "type": "string",
-            "description": "Gets or sets the identifier value substring filter (case-insensitive).",
+            "description": "Gets or sets the identifier value filter (case-insensitive).",
             "nullable": true
           },
           "nationalInterest": {
@@ -8360,10 +8364,11 @@
         "enum": [
           "OriginalName",
           "ProjectName",
-          "Name"
+          "Name",
+          "IdentifierValue"
         ],
         "type": "string",
-        "description": "The set of borehole text columns that support suggestions.\r\nBound from the query string as camelCase (\"originalName\", \"projectName\", \"name\")."
+        "description": "The borehole text filters that support suggestions.\r\nBound from the query string as camelCase (\"originalName\", \"projectName\", \"name\", \"identifierValue\")."
       },
       "Casing": {
         "required": [
@@ -9350,16 +9355,19 @@
             "$ref": "#/components/schemas/Geometry"
           },
           "originalName": {
+            "maxLength": 200,
             "type": "string",
             "description": "Gets or sets the original name filter.",
             "nullable": true
           },
           "projectName": {
+            "maxLength": 200,
             "type": "string",
             "description": "Gets or sets the project name filter.",
             "nullable": true
           },
           "name": {
+            "maxLength": 200,
             "type": "string",
             "description": "Gets or sets the alternate name filter.",
             "nullable": true
@@ -9520,8 +9528,9 @@
             "nullable": true
           },
           "identifierValue": {
+            "maxLength": 200,
             "type": "string",
-            "description": "Gets or sets the identifier value substring filter (case-insensitive).",
+            "description": "Gets or sets the identifier value filter (case-insensitive).",
             "nullable": true
           },
           "nationalInterest": {
