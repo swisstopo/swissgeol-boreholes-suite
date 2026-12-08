@@ -1,25 +1,79 @@
 name: Release
 
+# Setting a release as "latest" releases it to prod. GitHub sends `released` for a pre-release
+# and only `edited` for a full release, so both events start this workflow.
 on:
   release:
-    types: [released]
+    types: [released, edited]
   workflow_dispatch:
     inputs:
       TAG_NAME:
-        description: "Tag name"
+        description: "Tag name (e.g. v2.2.146)"
         required: true
 
 env:
   REGISTRY: ghcr.io
-  TAG_NAME: ${{ github.event.inputs.TAG_NAME || github.event.release.tag_name }}
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+# One release can send several events. The runs wait for each other, so the later runs skip.
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.TAG_NAME }}
+  cancel-in-progress: false
+
 jobs:
+  resolve-release:
+    runs-on: ubuntu-latest
+    name: Resolve the release to publish
+    timeout-minutes: 5
+    # Helm chart releases share this event; only app tags have images.
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v') }}
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      skip: ${{ steps.resolve.outputs.skip }}
+
+    steps:
+      - name: Resolve tag and skip releases that are not a new latest release
+        id: resolve
+        env:
+          INPUT_TAG: ${{ inputs.TAG_NAME }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          TAG="${INPUT_TAG:-$RELEASE_TAG}"
+          TAG="v${TAG#v}"
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid tag: $TAG"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          if [[ "$GITHUB_EVENT_NAME" == "release" ]]; then
+            LATEST=$(gh api "/repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+            CHANGELOG=$(gh api "/repos/$GITHUB_REPOSITORY/contents/CHANGELOG.md" -H "Accept: application/vnd.github.raw")
+            if [[ "$LATEST" != "$TAG" ]]; then
+              echo "$TAG is not the latest release ($LATEST), nothing to do."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if gh api "/repos/$GITHUB_REPOSITORY/branches/mark-version-${TAG#v}-as-released" --silent 2>/dev/null; then
+              echo "A pull request to mark $TAG as released exists, nothing to do."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if grep -q "^## $TAG - " <<< "$CHANGELOG"; then
+              echo "$TAG is already marked as released, nothing to do."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
   retag-docker-images:
     runs-on: ubuntu-latest
     name: Tag Docker images as latest
-    # Helm chart releases share this event; only app tags have images.
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v') }}
+    needs: resolve-release
+    if: ${{ needs.resolve-release.outputs.skip == 'false' }}
+    env:
+      TAG_NAME: ${{ needs.resolve-release.outputs.tag }}
 
     steps:
       - name: Set environment variables
@@ -48,7 +102,9 @@ jobs:
   patch-changelog:
     runs-on: ubuntu-latest
     name: Patch CHANGELOG.md and update GitHub release notes
-    needs: retag-docker-images
+    needs: [resolve-release, retag-docker-images]
+    env:
+      TAG_NAME: ${{ needs.resolve-release.outputs.tag }}
 
     steps:
       - name: Generate App token
@@ -62,6 +118,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ steps.app-token.outputs.token }}
+          # A release event checks out the tag, which can be behind main.
+          ref: main
+
+      - name: Read CHANGELOG.md at the release tag
+        run: |
+          git fetch --depth=1 origin "refs/tags/$TAG_NAME:refs/tags/$TAG_NAME"
+          git show "$TAG_NAME:CHANGELOG.md" > "$RUNNER_TEMP/released-changelog.md"
 
       - name: Set environment variables
         env:
@@ -79,12 +142,18 @@ jobs:
             --method PATCH \
             --header "Accept: application/vnd.github+json" \
             /repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID} \
-            -f body="$(./get-changelog.sh)"
+            -f body="$(./get-changelog.sh "$RUNNER_TEMP/released-changelog.md")"
 
-      - name: Checkout new branch and patch changelog
+      - name: Check the changelog script
+        run: python3 .github/scripts/test_mark_changelog_released.py
+
+      - name: Checkout new branch and move the released entries in the changelog
         run: |
           git checkout -b $GIT_BRANCH_NAME
-          sed -i "/^\#\# \[Unreleased\]$/a \\\n\#\# $TAG_NAME - $(date '+%Y-%m-%d')" CHANGELOG.md
+          python3 .github/scripts/mark_changelog_released.py \
+            "$RUNNER_TEMP/released-changelog.md" CHANGELOG.md "## $TAG_NAME - $(date '+%Y-%m-%d')" \
+            > "$RUNNER_TEMP/CHANGELOG.md"
+          mv "$RUNNER_TEMP/CHANGELOG.md" CHANGELOG.md
 
       - name: Bump chart versions
         run: |
@@ -112,5 +181,7 @@ jobs:
           git config --global user.email "office@geowerkstatt.ch"
           git config --global user.name "GeoWerkstatt-Build"
           git commit -am "$GIT_COMMIT_MESSAGE"
-          git push --set-upstream origin $GIT_BRANCH_NAME
-          gh pr create --title "$GIT_COMMIT_MESSAGE" --body ""
+          git push --force --set-upstream origin $GIT_BRANCH_NAME
+          if [[ -z "$(gh pr list --head "$GIT_BRANCH_NAME" --state open --json number --jq '.[].number')" ]]; then
+            gh pr create --title "$GIT_COMMIT_MESSAGE" --body "If CHANGELOG.md on main changes before this pull request is merged, run the Release workflow again with ${TAG_NAME}. It rebuilds this pull request."
+          fi
