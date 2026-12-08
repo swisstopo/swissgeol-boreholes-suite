@@ -35,6 +35,7 @@
 - The depth filters in the overview only accept numbers, so typing a letter no longer replaces the overview with an error page.
 - Filter values in a link or from the previous visit that the filter panel cannot produce, such as an impossible date, an unknown workflow status or a list of more than 100 entries, are ignored instead of showing an error page.
 - A date typed into the restriction filter of the overview is applied whatever its year. Before, a year up to 1800 was ignored without notice while the field kept showing it.
+- With the PDF view open, the history in the status tab of a borehole narrows to make room, and the review and approval tables scroll sideways when the space left is too narrow. Before, the left part with the workflow status and its buttons was cut off and could not be scrolled to.
 
 ## v2.2.115 - 2026-11-16
 

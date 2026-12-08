@@ -19,6 +19,7 @@ import { FullPageCentered } from "../../../../components/styledComponents.ts";
 import { useBoreholeDataAvailability } from "../../../../hooks/useBoreholeDataAvailability.ts";
 import { useRequiredId } from "../../../../hooks/useRequiredId.ts";
 import { EditStateContext } from "../../editStateContext.tsx";
+import { allowWorkflowHistoryToShrink } from "./shrinkableWorkflowHistory.ts";
 import {
   TabStatusChangeRequest,
   TabType,
@@ -215,9 +216,16 @@ export const WorkflowView = () => {
   const canManageBorehole = canManage === true;
 
   return (
-    <Box sx={{ minHeight: "100dvh" }}>
+    <Box
+      sx={{
+        minHeight: "100dvh",
+        // sgc-workflow centers its columns. With "safe", a page narrower than their minimum width, such as one beside
+        // the PDF panel, starts them at the left edge instead of pushing the status column out of reach.
+        "& sgc-workflow": { justifyContent: "safe center", padding: 0 },
+      }}>
       <SgcWorkflow
         key={JSON.stringify(workflow)}
+        ref={allowWorkflowHistoryToShrink}
         workflow={{
           ...workflow,
           changes: workflow.changes?.map(change => ({
