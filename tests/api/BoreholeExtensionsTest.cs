@@ -88,7 +88,7 @@ public class BoreholeExtensionsTest
         borehole.MoveToWorkgroup(TargetWorkgroupId, assignee: null);
 
         Assert.AreEqual(TargetWorkgroupId, borehole.WorkgroupId);
-        Assert.AreEqual(WorkflowStatus.InReview, borehole.Workflow!.Status);
+        Assert.AreEqual(WorkflowStatus.InReview, borehole.Workflow.Status);
     }
 
     [TestMethod]
@@ -98,7 +98,7 @@ public class BoreholeExtensionsTest
 
         borehole.MoveToWorkgroup(TargetWorkgroupId, assignee: null);
 
-        var workflow = borehole.Workflow!;
+        var workflow = borehole.Workflow;
         Assert.IsFalse(workflow.ReviewedTabs.General);
         Assert.IsFalse(workflow.PublishedTabs.General);
         Assert.IsTrue(workflow.ReviewedTabs.Location);
@@ -113,7 +113,7 @@ public class BoreholeExtensionsTest
 
         borehole.MoveToWorkgroup(TargetWorkgroupId, assignee: null);
 
-        Assert.IsFalse(borehole.Workflow!.HasRequestedChanges);
+        Assert.IsFalse(borehole.Workflow.HasRequestedChanges);
     }
 
     [TestMethod]
@@ -124,7 +124,7 @@ public class BoreholeExtensionsTest
 
         borehole.MoveToWorkgroup(TargetWorkgroupId, assignee: null);
 
-        Assert.AreEqual(0, borehole.Workflow!.Changes.Count);
+        Assert.AreEqual(0, borehole.Workflow.Changes.Count);
     }
 
     [TestMethod]
@@ -135,7 +135,7 @@ public class BoreholeExtensionsTest
 
         borehole.MoveToWorkgroup(TargetWorkgroupId, assignee);
 
-        Assert.AreEqual(AssigneeUserId, borehole.Workflow!.AssigneeId);
+        Assert.AreEqual(AssigneeUserId, borehole.Workflow.AssigneeId);
     }
 
     [TestMethod]
@@ -147,7 +147,7 @@ public class BoreholeExtensionsTest
 
         borehole.MoveToWorkgroup(TargetWorkgroupId, assignee);
 
-        Assert.IsNull(borehole.Workflow!.AssigneeId);
+        Assert.IsNull(borehole.Workflow.AssigneeId);
     }
 
     [TestMethod]
@@ -159,7 +159,7 @@ public class BoreholeExtensionsTest
 
         borehole.MoveToWorkgroup(TargetWorkgroupId, assignee);
 
-        Assert.IsNull(borehole.Workflow!.AssigneeId);
+        Assert.IsNull(borehole.Workflow.AssigneeId);
     }
 
     [TestMethod]
@@ -170,7 +170,7 @@ public class BoreholeExtensionsTest
 
         borehole.MoveToWorkgroup(TargetWorkgroupId, admin);
 
-        Assert.AreEqual(AssigneeUserId, borehole.Workflow!.AssigneeId);
+        Assert.AreEqual(AssigneeUserId, borehole.Workflow.AssigneeId);
     }
 
     private static Borehole BuildBoreholeInReview(int? assigneeId = null) => new()

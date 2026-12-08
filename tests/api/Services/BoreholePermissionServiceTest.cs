@@ -467,15 +467,20 @@ public class BoreholePermissionServiceTest
     [TestMethod]
     public async Task GetBoreholeIdsUserCannotMoveAsyncReturnsBoreholesWhoseStatusNeedsAHigherRole()
     {
-        // The editor test user is an editor in the default workgroup only.
+        // The test database may give the editor test user other roles, so make it an editor in the default workgroup only.
+        var editorRoles = await context.UserWorkgroupRoles.Where(r => r.UserId == EditorUserId).ToListAsync();
+        context.UserWorkgroupRoles.RemoveRange(editorRoles);
+        await context.SaveChangesAsync();
+        context.UserWorkgroupRoles.Add(new UserWorkgroupRole { UserId = EditorUserId, WorkgroupId = DefaultWorkgroupId, Role = Role.Editor });
+
         var boreholes = await context.Boreholes
             .Include(b => b.Workflow)
             .Where(b => b.Workflow != null)
             .OrderBy(b => b.Id)
             .Take(2)
             .ToListAsync();
-        boreholes[0].Workflow!.Status = WorkflowStatus.Draft;
-        boreholes[1].Workflow!.Status = WorkflowStatus.InReview;
+        boreholes[0].Workflow.Status = WorkflowStatus.Draft;
+        boreholes[1].Workflow.Status = WorkflowStatus.InReview;
         await context.SaveChangesAsync();
 
         var unmovableIds = await boreholePermissionService.GetBoreholeIdsUserCannotMoveAsync(

@@ -21,6 +21,7 @@ public class BoreholeControllerTest
     private const int DefaultWorkgroupId = 1;
     private const int ReviewerUserId = 3;
     private const string SourceTypeCodelistIdsField = "sourceTypeCodelistIds";
+    private const string WorkgroupIdField = "workgroupId";
     private int boreholeId;
 
     private BdmsContext context;
@@ -1739,7 +1740,7 @@ public class BoreholeControllerTest
         {
             BoreholeIds = new(ids),
             Update = new BoreholeBulkUpdate { WorkgroupId = noPermissionWorkgroupId },
-            FieldsToUpdate = new() { "workgroupId" },
+            FieldsToUpdate = new() { WorkgroupIdField },
         };
 
         var response = await controller.BulkEditAsync(request);
@@ -1775,7 +1776,7 @@ public class BoreholeControllerTest
         {
             BoreholeIds = new(ids),
             Update = new BoreholeBulkUpdate { WorkgroupId = targetWorkgroupId },
-            FieldsToUpdate = new() { "workgroupId" },
+            FieldsToUpdate = new() { WorkgroupIdField },
         };
 
         var response = await controller.BulkEditAsync(request);
@@ -1804,7 +1805,7 @@ public class BoreholeControllerTest
         {
             BoreholeIds = new() { first.Id, second.Id },
             Update = new BoreholeBulkUpdate { WorkgroupId = targetWorkgroup.Id },
-            FieldsToUpdate = new() { "workgroupId" },
+            FieldsToUpdate = new() { WorkgroupIdField },
         };
 
         var response = await controller.BulkEditAsync(request);
@@ -1835,7 +1836,7 @@ public class BoreholeControllerTest
         {
             BoreholeIds = new() { borehole.Id },
             Update = new BoreholeBulkUpdate { WorkgroupId = DefaultWorkgroupId },
-            FieldsToUpdate = new() { "workgroupId" },
+            FieldsToUpdate = new() { WorkgroupIdField },
         };
 
         var response = await controller.BulkEditAsync(request);
@@ -1854,14 +1855,14 @@ public class BoreholeControllerTest
     private async Task<Borehole> PrepareBoreholeInReviewAsync(int? assigneeId = null, int skip = 0)
     {
         var borehole = await context.Boreholes
-            .Include(b => b.Workflow).ThenInclude(w => w.ReviewedTabs)
-            .Include(b => b.Workflow).ThenInclude(w => w.PublishedTabs)
+            .Include(b => b.Workflow.ReviewedTabs)
+            .Include(b => b.Workflow.PublishedTabs)
             .Where(b => b.Workflow != null && b.WorkgroupId == DefaultWorkgroupId)
             .OrderBy(b => b.Id)
             .Skip(skip)
             .FirstAsync();
 
-        var workflow = borehole.Workflow!;
+        var workflow = borehole.Workflow;
         workflow.Status = WorkflowStatus.InReview;
         workflow.HasRequestedChanges = true;
         workflow.AssigneeId = assigneeId;

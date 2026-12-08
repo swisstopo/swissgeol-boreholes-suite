@@ -86,8 +86,8 @@ public class BoreholeController : BoreholeControllerBase<Borehole>
         var existingBorehole = await Context.Boreholes
             .Include(b => b.BoreholeCodelists)
             .Include(b => b.BoreholeSourceTypeCodes)
-            .Include(b => b.Workflow).ThenInclude(w => w.ReviewedTabs)
-            .Include(b => b.Workflow).ThenInclude(w => w.PublishedTabs)
+            .Include(b => b.Workflow.ReviewedTabs)
+            .Include(b => b.Workflow.PublishedTabs)
             .SingleOrDefaultAsync(l => l.Id == entity.Id)
             .ConfigureAwait(false);
 
@@ -281,44 +281,23 @@ public class BoreholeController : BoreholeControllerBase<Borehole>
             }
         }
 
-        var unauthorizedBoreholeIds = await BoreholePermissionService
-            .GetBoreholeIdsUserCannotEditAsync(subjectId, request.BoreholeIds)
-            .ConfigureAwait(false);
-
-        if (unauthorizedBoreholeIds.Count > 0)
+        if (await ValidateBulkEditPermissionsAsync(subjectId, request, movesWorkgroup).ConfigureAwait(false) is { } forbidden)
         {
-            return UnauthorizedBoreholesProblem(unauthorizedBoreholeIds, "bulkEditUnauthorizedBoreholes");
-        }
-
-        if (movesWorkgroup)
-        {
-            // Reassigning the workgroup requires edit rights on the TARGET workgroup.
-            // Without this check a user could move boreholes into a workgroup they have no role on.
-            var unmovableBoreholeIds = await BoreholePermissionService
-                .GetBoreholeIdsUserCannotMoveAsync(subjectId, request.BoreholeIds, request.Update.WorkgroupId)
-                .ConfigureAwait(false);
-            if (unmovableBoreholeIds.Count > 0)
-            {
-                return ForbiddenUserError(
-                    "You are not authorized to move boreholes into the selected workgroup.",
-                    "bulkEditUnauthorizedWorkgroup");
-            }
+            return forbidden;
         }
 
         var boreholes = await Context.Boreholes
-            .Include(b => b.Workflow).ThenInclude(w => w.ReviewedTabs)
-            .Include(b => b.Workflow).ThenInclude(w => w.PublishedTabs)
+            .Include(b => b.Workflow.ReviewedTabs)
+            .Include(b => b.Workflow.PublishedTabs)
             .Include(b => b.BoreholeSourceTypeCodes)
             .Where(b => request.BoreholeIds.Contains(b.Id))
             .ToListAsync()
             .ConfigureAwait(false);
 
-        if (movesWorkgroup && request.Update.WorkgroupId is int targetWorkgroupId)
+        if (movesWorkgroup && request.Update.WorkgroupId is int targetWorkgroupId
+            && !await TryMoveToWorkgroupAsync(boreholes, targetWorkgroupId).ConfigureAwait(false))
         {
-            if (!await TryMoveToWorkgroupAsync(boreholes, targetWorkgroupId).ConfigureAwait(false))
-            {
-                return NotFound($"Workgroup with id {targetWorkgroupId} not found.");
-            }
+            return NotFound($"Workgroup with id {targetWorkgroupId} not found.");
         }
 
         var resetLocationTab = request.FieldsToUpdate.Any(f => LocationTabFields.Contains(f));
@@ -682,6 +661,40 @@ public class BoreholeController : BoreholeControllerBase<Borehole>
     /// </summary>
     private Task<bool> CanEditInWorkgroupAsync(string? subjectId, int? workgroupId)
         => BoreholePermissionService.HasUserRoleOnWorkgroupAsync(subjectId, workgroupId, Role.Editor);
+
+    /// <summary>
+    /// Returns the error response if the current user may not apply the bulk edit <paramref name="request"/>: every selected
+    /// borehole must be editable, and a move additionally needs, in the target workgroup, the role each borehole's status requires.
+    /// </summary>
+    /// <returns><see langword="null"/> if the user may apply the bulk edit.</returns>
+    private async Task<ObjectResult?> ValidateBulkEditPermissionsAsync(string? subjectId, BoreholeBulkUpdateRequest request, bool movesWorkgroup)
+    {
+        var unauthorizedBoreholeIds = await BoreholePermissionService
+            .GetBoreholeIdsUserCannotEditAsync(subjectId, request.BoreholeIds)
+            .ConfigureAwait(false);
+
+        if (unauthorizedBoreholeIds.Count > 0)
+        {
+            return UnauthorizedBoreholesProblem(unauthorizedBoreholeIds, "bulkEditUnauthorizedBoreholes");
+        }
+
+        if (movesWorkgroup)
+        {
+            // Reassigning the workgroup requires edit rights on the TARGET workgroup.
+            // Without this check a user could move boreholes into a workgroup they have no role on.
+            var unmovableBoreholeIds = await BoreholePermissionService
+                .GetBoreholeIdsUserCannotMoveAsync(subjectId, request.BoreholeIds, request.Update.WorkgroupId)
+                .ConfigureAwait(false);
+            if (unmovableBoreholeIds.Count > 0)
+            {
+                return ForbiddenUserError(
+                    "You are not authorized to move boreholes into the selected workgroup.",
+                    "bulkEditUnauthorizedWorkgroup");
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Moves the <paramref name="boreholes"/> into the workgroup with <paramref name="targetWorkgroupId"/> as described in
