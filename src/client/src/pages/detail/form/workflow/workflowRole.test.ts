@@ -1,7 +1,12 @@
 ﻿import { Role } from "@swissgeol/ui-core";
 import { describe, expect, it } from "vitest";
-import { UserWorkgroupRole } from "../../../../api/generated";
-import { canPublishInWorkgroup, canViewWorkflow, getWorkflowRoleInWorkgroup } from "./workflowRole.ts";
+import { UserWorkgroupRole, Workgroup } from "../../../../api/generated";
+import {
+  canPublishInWorkgroup,
+  canViewWorkflow,
+  getWorkflowRoleInWorkgroup,
+  getWorkgroupsToMoveInto,
+} from "./workflowRole.ts";
 
 const workgroupRoles: UserWorkgroupRole[] = [
   { userId: 7, workgroupId: 1, role: "Editor" },
@@ -63,5 +68,41 @@ describe("canPublishInWorkgroup", () => {
 
   it("lets admins publish in every workgroup", () => {
     expect(canPublishInWorkgroup({ isAdmin: true, workgroupRoles: [] }, 99)).toBe(true);
+  });
+});
+
+describe("getWorkgroupsToMoveInto", () => {
+  const workgroup = (id: number, isDisabled = false): Workgroup => ({ id, name: `Workgroup ${id}`, isDisabled });
+  const current = workgroup(1);
+  const user = {
+    workgroupRoles: [
+      { userId: 7, workgroupId: 1, role: "Editor", workgroup: current },
+      { userId: 7, workgroupId: 2, role: "Editor", workgroup: workgroup(2) },
+      { userId: 7, workgroupId: 3, role: "Reviewer", workgroup: workgroup(3) },
+      { userId: 7, workgroupId: 4, role: "Publisher", workgroup: workgroup(4) },
+      { userId: 7, workgroupId: 5, role: "Reader", workgroup: workgroup(5) },
+      { userId: 7, workgroupId: 6, role: "Publisher", workgroup: workgroup(6, true) },
+    ] satisfies UserWorkgroupRole[],
+  };
+  const ids = (workgroups: Workgroup[]) => workgroups.map(w => w.id);
+
+  it("offers a draft every enabled workgroup where the user is at least editor", () => {
+    expect(ids(getWorkgroupsToMoveInto(user, "Draft", current))).toEqual([1, 2, 3, 4]);
+  });
+
+  it("offers a borehole in review only the workgroups where the user is at least reviewer", () => {
+    expect(ids(getWorkgroupsToMoveInto(user, "InReview", current))).toEqual([1, 3, 4]);
+  });
+
+  it("treats a borehole without a status as a draft", () => {
+    expect(ids(getWorkgroupsToMoveInto(user, undefined, current))).toEqual([1, 2, 3, 4]);
+  });
+
+  it("lists the current workgroup first, also when the user could not move a borehole into it", () => {
+    expect(ids(getWorkgroupsToMoveInto(user, "Draft", workgroup(9, true)))).toEqual([9, 1, 2, 3, 4]);
+  });
+
+  it("offers only the current workgroup while the user is unknown", () => {
+    expect(ids(getWorkgroupsToMoveInto(undefined, "Draft", current))).toEqual([1]);
   });
 });

@@ -6,6 +6,10 @@ namespace BDMS;
 [TestClass]
 public class BoreholeExtensionsTest
 {
+    private const int AssigneeUserId = 3;
+    private const int SourceWorkgroupId = 1;
+    private const int TargetWorkgroupId = 2;
+
     [TestMethod]
     public void IsWithinPredefinedTolerance()
     {
@@ -74,6 +78,119 @@ public class BoreholeExtensionsTest
 
         Assert.IsFalse(new List<Borehole> { boreholeValidEmptyCasings, boreholeMissingMintExtraction }.ValidateCasingReferences());
         Assert.IsFalse(new List<Borehole> { boreholeMissingSanBitter, boreholeMissingMintExtraction }.ValidateCasingReferences());
+    }
+
+    [TestMethod]
+    public void MoveToWorkgroupMovesBoreholeAndKeepsStatus()
+    {
+        var borehole = BuildBoreholeInReview();
+
+        borehole.MoveToWorkgroup(TargetWorkgroupId, assignee: null);
+
+        Assert.AreEqual(TargetWorkgroupId, borehole.WorkgroupId);
+        Assert.AreEqual(WorkflowStatus.InReview, borehole.Workflow!.Status);
+    }
+
+    [TestMethod]
+    public void MoveToWorkgroupClearsOnlyTheGeneralCheckmarks()
+    {
+        var borehole = BuildBoreholeInReview();
+
+        borehole.MoveToWorkgroup(TargetWorkgroupId, assignee: null);
+
+        var workflow = borehole.Workflow!;
+        Assert.IsFalse(workflow.ReviewedTabs.General);
+        Assert.IsFalse(workflow.PublishedTabs.General);
+        Assert.IsTrue(workflow.ReviewedTabs.Location);
+        Assert.IsTrue(workflow.PublishedTabs.Location);
+        Assert.IsTrue(workflow.ReviewedTabs.Lithology);
+    }
+
+    [TestMethod]
+    public void MoveToWorkgroupClearsChangesRequestedFlag()
+    {
+        var borehole = BuildBoreholeInReview();
+
+        borehole.MoveToWorkgroup(TargetWorkgroupId, assignee: null);
+
+        Assert.IsFalse(borehole.Workflow!.HasRequestedChanges);
+    }
+
+    [TestMethod]
+    public void MoveToWorkgroupWritesNoWorkflowHistoryEntry()
+    {
+        // The status does not change, so the move is not a workflow change.
+        var borehole = BuildBoreholeInReview();
+
+        borehole.MoveToWorkgroup(TargetWorkgroupId, assignee: null);
+
+        Assert.AreEqual(0, borehole.Workflow!.Changes.Count);
+    }
+
+    [TestMethod]
+    public void MoveToWorkgroupKeepsAssigneeWhoMayEditTheStatusInTarget()
+    {
+        var assignee = BuildUserWithRoleInTarget(AssigneeUserId, Role.Reviewer);
+        var borehole = BuildBoreholeInReview(assignee.Id);
+
+        borehole.MoveToWorkgroup(TargetWorkgroupId, assignee);
+
+        Assert.AreEqual(AssigneeUserId, borehole.Workflow!.AssigneeId);
+    }
+
+    [TestMethod]
+    public void MoveToWorkgroupRemovesAssigneeWhoCannotEditTheStatusInTarget()
+    {
+        // A borehole in review needs a reviewer, so an editor in the target workgroup cannot keep the assignment.
+        var assignee = BuildUserWithRoleInTarget(AssigneeUserId, Role.Editor);
+        var borehole = BuildBoreholeInReview(assignee.Id);
+
+        borehole.MoveToWorkgroup(TargetWorkgroupId, assignee);
+
+        Assert.IsNull(borehole.Workflow!.AssigneeId);
+    }
+
+    [TestMethod]
+    public void MoveToWorkgroupRemovesAssigneeWithRoleOnlyInSourceWorkgroup()
+    {
+        var assignee = new User { Id = AssigneeUserId };
+        assignee.WorkgroupRoles.Add(new UserWorkgroupRole { WorkgroupId = SourceWorkgroupId, Role = Role.Publisher });
+        var borehole = BuildBoreholeInReview(assignee.Id);
+
+        borehole.MoveToWorkgroup(TargetWorkgroupId, assignee);
+
+        Assert.IsNull(borehole.Workflow!.AssigneeId);
+    }
+
+    [TestMethod]
+    public void MoveToWorkgroupKeepsAdminAssignee()
+    {
+        var admin = new User { Id = AssigneeUserId, IsAdmin = true };
+        var borehole = BuildBoreholeInReview(admin.Id);
+
+        borehole.MoveToWorkgroup(TargetWorkgroupId, admin);
+
+        Assert.AreEqual(AssigneeUserId, borehole.Workflow!.AssigneeId);
+    }
+
+    private static Borehole BuildBoreholeInReview(int? assigneeId = null) => new()
+    {
+        WorkgroupId = SourceWorkgroupId,
+        Workflow = new Workflow
+        {
+            Status = WorkflowStatus.InReview,
+            HasRequestedChanges = true,
+            AssigneeId = assigneeId,
+            ReviewedTabs = new TabStatus { General = true, Location = true, Lithology = true },
+            PublishedTabs = new TabStatus { General = true, Location = true },
+        },
+    };
+
+    private static User BuildUserWithRoleInTarget(int id, Role role)
+    {
+        var user = new User { Id = id };
+        user.WorkgroupRoles.Add(new UserWorkgroupRole { WorkgroupId = TargetWorkgroupId, Role = role });
+        return user;
     }
 
     private static Borehole BuildBoreholeWithCasings(

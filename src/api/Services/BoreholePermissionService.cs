@@ -24,6 +24,30 @@ public class BoreholePermissionService(BdmsContext context, ILogger<BoreholePerm
         return user.IsAdmin || HasUserSpecificRoleOnWorkgroup(user, workgroupId, expectedRole);
     }
 
+    /// <summary>
+    /// Returns whether the <paramref name="user"/> holds, in the workgroup with <paramref name="workgroupId"/>, the role that
+    /// editing a borehole in the <paramref name="status"/> requires. Admins hold every role. Locks are not considered.
+    /// </summary>
+    internal static bool HasRoleToEditInWorkgroup(User user, WorkflowStatus status, int? workgroupId)
+        => user.IsAdmin || HasUserSpecificRoleToEdit(user, status, workgroupId);
+
+    /// <summary>
+    /// Returns whether the <paramref name="user"/> may move the <paramref name="borehole"/> into the workgroup with
+    /// <paramref name="targetWorkgroupId"/>. A moved borehole keeps its workflow status, so the user needs the role that
+    /// editing it in its status requires in the target workgroup. A borehole without a workflow counts as a draft.
+    /// </summary>
+    internal static bool CanMoveBoreholeIntoWorkgroup(User user, Borehole borehole, int? targetWorkgroupId)
+        => HasRoleToEditInWorkgroup(user, borehole.Workflow?.Status ?? WorkflowStatus.Draft, targetWorkgroupId);
+
+    /// <summary>
+    /// Returns whether the <paramref name="user"/> holds, in the workgroup with <paramref name="workgroupId"/>, at least the role
+    /// <see cref="EditPermissionsStatusRoleMap"/> requires to edit a borehole in the <paramref name="status"/>. A status without a
+    /// required role is not editable with any workgroup role. Admin rights are not considered.
+    /// </summary>
+    private static bool HasUserSpecificRoleToEdit(User user, WorkflowStatus status, int? workgroupId)
+        => EditPermissionsStatusRoleMap.GetValueOrDefault(status) is Role requiredRole
+            && HasUserSpecificRoleOnWorkgroup(user, workgroupId, requiredRole);
+
     /// <inheritdoc />
     public async Task<bool> CanViewBoreholeAsync(string? subjectId, int? boreholeId)
     {
@@ -63,6 +87,14 @@ public class BoreholePermissionService(BdmsContext context, ILogger<BoreholePerm
     /// <inheritdoc />
     public Task<IReadOnlyList<int>> GetBoreholeIdsUserCannotEditAsync(string? subjectId, IReadOnlyCollection<int> boreholeIds)
         => GetUnauthorizedBoreholeIdsAsync(subjectId, boreholeIds, LoadBoreholesWithWorkflowAsync, CanEditBorehole);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<int>> GetBoreholeIdsUserCannotMoveAsync(string? subjectId, IReadOnlyCollection<int> boreholeIds, int? targetWorkgroupId)
+        => GetUnauthorizedBoreholeIdsAsync(
+            subjectId,
+            boreholeIds,
+            LoadBoreholesWithWorkflowAsync,
+            (user, borehole) => CanMoveBoreholeIntoWorkgroup(user, borehole, targetWorkgroupId));
 
     /// <inheritdoc />
     public Task<IReadOnlyList<int>> GetBoreholeIdsUserCannotManageAsync(string? subjectId, IReadOnlyCollection<int> boreholeIds)
@@ -186,14 +218,7 @@ public class BoreholePermissionService(BdmsContext context, ILogger<BoreholePerm
             return false;
         }
 
-        if (!EditPermissionsStatusRoleMap.TryGetValue(borehole.Workflow.Status, out var requiredRole))
-        {
-            return false;
-        }
-
-        var hasUserPermission = requiredRole != null && HasUserSpecificRoleOnWorkgroup(user, borehole.WorkgroupId, requiredRole.Value);
-
-        if (!hasUserPermission)
+        if (!HasUserSpecificRoleToEdit(user, borehole.Workflow.Status, borehole.WorkgroupId))
         {
             logger.LogWarning("User with SubjectId <{SubjectId}> lacks the required role to edit BoreholeId <{BoreholeId}>.", user.SubjectId, borehole.Id);
             return false;

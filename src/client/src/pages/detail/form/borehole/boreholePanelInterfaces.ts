@@ -10,6 +10,7 @@ export interface BoreholeFormInputs {
   name: string;
   originalName: string;
   projectName: string;
+  workgroupId: number | null;
   restrictionId: number | null;
   restrictionUntil: NullableDateString;
   nationalInterest: NullableBooleanSelect;

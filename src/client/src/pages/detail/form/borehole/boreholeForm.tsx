@@ -35,6 +35,7 @@ export const BoreholeForm: FC<BoreholeProps> = ({ borehole }) => {
       name: borehole.name ?? "",
       originalName: borehole.originalName ?? "",
       projectName: borehole.projectName ?? "",
+      workgroupId: borehole.workgroupId ?? null,
       restrictionId: borehole.restrictionId ?? null,
       restrictionUntil: borehole.restrictionUntil,
       nationalInterest: borehole.nationalInterest === true ? 1 : borehole.nationalInterest === false ? 0 : 2,

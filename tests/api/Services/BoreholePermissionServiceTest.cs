@@ -410,4 +410,86 @@ public class BoreholePermissionServiceTest
     {
         Assert.IsTrue(await boreholePermissionService.HasUserRoleOnWorkgroupAsync(AdminSubjectId, DefaultWorkgroupId, Role.Editor));
     }
+
+    [TestMethod]
+    public void CanMoveDraftIntoWorkgroupWhereUserIsEditor()
+    {
+        var borehole = BuildBoreholeOutsideDefaultWorkgroup(WorkflowStatus.Draft);
+
+        Assert.IsTrue(BoreholePermissionService.CanMoveBoreholeIntoWorkgroup(GetEditorUser(), borehole, DefaultWorkgroupId));
+    }
+
+    [TestMethod]
+    public void CannotMoveBoreholeInReviewIntoWorkgroupWhereUserIsOnlyEditor()
+    {
+        var borehole = BuildBoreholeOutsideDefaultWorkgroup(WorkflowStatus.InReview);
+
+        Assert.IsFalse(BoreholePermissionService.CanMoveBoreholeIntoWorkgroup(GetEditorUser(), borehole, DefaultWorkgroupId));
+    }
+
+    [TestMethod]
+    public void CanMoveBoreholeInReviewIntoWorkgroupWhereUserIsReviewer()
+    {
+        var reviewer = new User
+        {
+            Name = "Reviewer",
+            WorkgroupRoles = { new UserWorkgroupRole { WorkgroupId = DefaultWorkgroupId, Role = Role.Reviewer } },
+        };
+        var borehole = BuildBoreholeOutsideDefaultWorkgroup(WorkflowStatus.InReview);
+
+        Assert.IsTrue(BoreholePermissionService.CanMoveBoreholeIntoWorkgroup(reviewer, borehole, DefaultWorkgroupId));
+    }
+
+    [TestMethod]
+    public void CanMoveBoreholeWithoutWorkflowLikeADraft()
+    {
+        var borehole = BuildBoreholeOutsideDefaultWorkgroup(status: null);
+
+        Assert.IsTrue(BoreholePermissionService.CanMoveBoreholeIntoWorkgroup(GetEditorUser(), borehole, DefaultWorkgroupId));
+    }
+
+    [TestMethod]
+    public void CannotMoveBoreholeIntoWorkgroupWhereUserHasNoRole()
+    {
+        var borehole = BuildBoreholeOutsideDefaultWorkgroup(WorkflowStatus.Draft);
+
+        Assert.IsFalse(BoreholePermissionService.CanMoveBoreholeIntoWorkgroup(GetOtherWorkgroupUser(), borehole, DefaultWorkgroupId));
+    }
+
+    [TestMethod]
+    public void AdminCanMoveBoreholeIntoAnyWorkgroup()
+    {
+        var borehole = BuildBoreholeOutsideDefaultWorkgroup(WorkflowStatus.InReview);
+
+        Assert.IsTrue(BoreholePermissionService.CanMoveBoreholeIntoWorkgroup(GetAdminUser(), borehole, 99));
+    }
+
+    [TestMethod]
+    public async Task GetBoreholeIdsUserCannotMoveAsyncReturnsBoreholesWhoseStatusNeedsAHigherRole()
+    {
+        // The editor test user is an editor in the default workgroup only.
+        var boreholes = await context.Boreholes
+            .Include(b => b.Workflow)
+            .Where(b => b.Workflow != null)
+            .OrderBy(b => b.Id)
+            .Take(2)
+            .ToListAsync();
+        boreholes[0].Workflow!.Status = WorkflowStatus.Draft;
+        boreholes[1].Workflow!.Status = WorkflowStatus.InReview;
+        await context.SaveChangesAsync();
+
+        var unmovableIds = await boreholePermissionService.GetBoreholeIdsUserCannotMoveAsync(
+            EditorSubjectId,
+            [boreholes[0].Id, boreholes[1].Id],
+            DefaultWorkgroupId);
+
+        CollectionAssert.AreEqual(new[] { boreholes[1].Id }, unmovableIds.ToArray());
+    }
+
+    private static Borehole BuildBoreholeOutsideDefaultWorkgroup(WorkflowStatus? status) => new()
+    {
+        Name = "Borehole to move",
+        WorkgroupId = 2,
+        Workflow = status is null ? null : new Workflow { Status = status.Value },
+    };
 }
