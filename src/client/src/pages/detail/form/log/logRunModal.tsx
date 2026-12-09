@@ -271,7 +271,9 @@ export const LogRunModal: FC<LogRunModalProps> = ({ logRun, updateLogRun, runs }
       title={logRun.id === 0 ? t("newLogRun") : (logRun.runNumber ?? "-")}
       onClose={cancelDialog}
       onApply={applyDialog}
-      isApplyDisabled={!formState.isValid && Object.keys(formState.errors).length > 0}>
+      isApplyDisabled={!formState.isValid && Object.keys(formState.errors).length > 0}
+      // Without editing there is nothing to apply, so cancel is the only way out.
+      actions={editingEnabled ? undefined : [{ label: "cancel", variant: "outlined", color: "secondary" }]}>
       <FormProvider {...formMethods}>
         <BoreholesCard data-cy="logRun-general" title={t("generalInformation")}>
           <FormContainer>
