@@ -16,7 +16,7 @@ export const FilterChip: FC<FilterChipProps> = ({ descriptor }) => {
   const [isLabelCutOff, setIsLabelCutOff] = useState(false);
   const Icon = descriptor.icon;
 
-  // Measured each time the tooltip would open, as the panel width can change in between.
+  // Measured each time the tooltip would open, as the label changes with the filter value while the chip stays mounted.
   const measureLabelCutOff = () => {
     const label = wrapperRef.current?.querySelector(`.${chipClasses.label}`);
     setIsLabelCutOff(label ? label.scrollWidth > label.clientWidth : false);
