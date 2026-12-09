@@ -123,8 +123,10 @@ export const FormInput: FC<FormInputProps> = ({
   // "1123" straight into the input and erases NumericFormat's formatted "1'123" — the
   // formatting only comes back the next time the user clicks into the field. Editable
   // fields still need the ref so the form can validate user input.
+  // The blur handler goes too: on blur react-hook-form reads the value from the ref, so without
+  // one it would store undefined and a read-only field the user clicked into would lose its value.
   // oxlint-disable-next-line @typescript-eslint/no-unused-vars
-  const { ref: _ref, ...registerPropsWithoutRef } = registerProps;
+  const { ref: _ref, onBlur: _onBlur, ...registerPropsWithoutRef } = registerProps;
   const fieldProps = isReadOnlyNumberInput ? registerPropsWithoutRef : registerProps;
 
   return (

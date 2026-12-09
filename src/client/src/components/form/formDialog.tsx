@@ -18,6 +18,8 @@ interface FormDialogProps {
   onClose: () => void;
   onApply?: () => Promise<void> | void;
   isApplyDisabled?: boolean;
+  /** Leaves only Cancel, for a dialog that shows data it cannot change. */
+  isApplyHidden?: boolean;
   actions?: FormDialogAction[];
   headerAction?: ReactNode;
   children: ReactNode;
@@ -35,6 +37,7 @@ export const FormDialog: FC<FormDialogProps> = ({
   onClose,
   onApply,
   isApplyDisabled = false,
+  isApplyHidden = false,
   actions,
   headerAction,
   children,
@@ -65,13 +68,15 @@ export const FormDialog: FC<FormDialogProps> = ({
       ) : (
         <>
           <CancelButton onClick={onClose} />
-          <BoreholesButton
-            variant="contained"
-            color="primary"
-            label="apply"
-            onClick={onApply ?? onClose}
-            disabled={isApplyDisabled}
-          />
+          {!isApplyHidden && (
+            <BoreholesButton
+              variant="contained"
+              color="primary"
+              label="apply"
+              onClick={onApply ?? onClose}
+              disabled={isApplyDisabled}
+            />
+          )}
         </>
       )}
     </DialogFooterContainer>
