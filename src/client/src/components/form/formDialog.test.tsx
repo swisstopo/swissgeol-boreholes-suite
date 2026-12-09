@@ -36,6 +36,17 @@ describe("FormDialog", () => {
     expect(screen.getByText("Apply").closest("button")?.disabled).toBe(true);
   });
 
+  it("Offers only Cancel when isApplyHidden is true", () => {
+    render(
+      <FormDialog open={true} title="Test" onClose={vi.fn()} isApplyHidden={true}>
+        <div />
+      </FormDialog>,
+    );
+
+    expect(screen.getByText("Cancel")).toBeDefined();
+    expect(screen.queryByText("Apply")).toBeNull();
+  });
+
   it("Apply button is enabled when isApplyDisabled is false", () => {
     render(
       <FormDialog open={true} title="Test" onClose={vi.fn()}>
