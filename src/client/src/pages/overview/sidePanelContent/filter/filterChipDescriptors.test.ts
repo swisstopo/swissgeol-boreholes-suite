@@ -11,10 +11,11 @@ const mockTranslationFunction = ((key: string) => {
     name: "Name",
     workflowStatus: "Workflow status",
     "statuses.published": "published",
-    totalDepth: "Total depth",
-    restrictionUntil: "Restriction until",
-    topBedrockFreshMd: "Top bedrock fresh",
-    topBedrockWeatheredMd: "Top bedrock weathered",
+    boreholeLength: "Borehole length",
+    restrictionUntil: "End of restriction",
+    topBedrockFresh: "Depth top bedrock (fresh)",
+    topBedrockWeathered: "Depth top bedrock (weathered)",
+    boreholeIdentifierValue: "ID code",
     nationalInterest: "National interest",
     coreRepositoryStored: "Stored in the drill core repository",
     sourceType: "Source document type",
@@ -225,6 +226,19 @@ describe("text chips", () => {
     expect(desc.tooltip).toBe("Name: Bar");
   });
 
+  it("names the attribute in the ID code chip, whose values are often bare numbers", () => {
+    const [desc] = buildFilterChipDescriptors({
+      ...baseInputs,
+      activeFilters: { identifierValue: "1" },
+    });
+    expect(desc).toMatchObject({
+      id: "identifierValue",
+      label: "ID code: 1",
+      testId: "filter-chip-identifierValue",
+    });
+    expect(desc.tooltip).toBeUndefined();
+  });
+
   it("workflowStatus renders one chip per selected status, translated through translateValue", () => {
     const descs = buildFilterChipDescriptors({
       ...baseInputs,
@@ -285,17 +299,17 @@ describe("text chips", () => {
 });
 
 describe("range chips", () => {
-  it("renders a > chip for rangeMin (numeric)", () => {
+  it("names the attribute without its unit in a > chip for rangeMin (numeric)", () => {
     const [desc] = buildFilterChipDescriptors({
       ...baseInputs,
       activeFilters: { totalDepthMin: 100 },
     });
     expect(desc).toMatchObject({
       id: "totalDepthMin",
-      label: "> 100",
-      tooltip: "Total depth min: > 100",
+      label: "Borehole length > 100",
       testId: "filter-chip-totalDepthMin",
     });
+    expect(desc.tooltip).toBeUndefined();
   });
 
   it("renders a < chip for rangeMax (numeric)", () => {
@@ -305,10 +319,10 @@ describe("range chips", () => {
     });
     expect(desc).toMatchObject({
       id: "totalDepthMax",
-      label: "< 200",
-      tooltip: "Total depth max: < 200",
+      label: "Borehole length < 200",
       testId: "filter-chip-totalDepthMax",
     });
+    expect(desc.tooltip).toBeUndefined();
   });
 
   it("renders both min and max chips when both bounds are set", () => {
@@ -317,7 +331,7 @@ describe("range chips", () => {
       activeFilters: { totalDepthMin: 100, totalDepthMax: 200 },
     });
     expect(descs).toHaveLength(2);
-    expect(descs.map(d => d.label)).toEqual(["> 100", "< 200"]);
+    expect(descs.map(d => d.label)).toEqual(["Borehole length > 100", "Borehole length < 200"]);
     expect(descs.map(d => d.id)).toEqual(["totalDepthMin", "totalDepthMax"]);
   });
 
@@ -326,8 +340,7 @@ describe("range chips", () => {
       ...baseInputs,
       activeFilters: { topBedrockFreshMdMin: 42 },
     });
-    expect(desc.label).toBe("> 42");
-    expect(desc.tooltip).toBe("Top bedrock fresh min: > 42");
+    expect(desc.label).toBe("Depth top bedrock (fresh) > 42");
   });
 
   it("renders rangeMax for topBedrockWeatheredMdMax", () => {
@@ -335,21 +348,28 @@ describe("range chips", () => {
       ...baseInputs,
       activeFilters: { topBedrockWeatheredMdMax: 75 },
     });
-    expect(desc.label).toBe("< 75");
-    expect(desc.tooltip).toBe("Top bedrock weathered max: < 75");
+    expect(desc.label).toBe("Depth top bedrock (weathered) < 75");
   });
 
-  it("date range min uses the same > prefix", () => {
+  it("shows numbers with thousands separators like the depth inputs", () => {
+    const [desc] = buildFilterChipDescriptors({
+      ...baseInputs,
+      activeFilters: { totalDepthMin: 1250.5 },
+    });
+    expect(desc.label).toBe("Borehole length > 1'250.5");
+  });
+
+  it("date range min uses the same > prefix and the Swiss date format", () => {
     const [desc] = buildFilterChipDescriptors({
       ...baseInputs,
       activeFilters: { restrictionUntilFrom: "2024-01-01" },
     });
     expect(desc).toMatchObject({
       id: "restrictionUntilFrom",
-      label: "> 2024-01-01",
-      tooltip: "Restriction until from: > 2024-01-01",
+      label: "End of restriction > 01.01.2024",
       testId: "filter-chip-restrictionUntilFrom",
     });
+    expect(desc.tooltip).toBeUndefined();
   });
 
   it("date range max uses the < prefix", () => {
@@ -357,8 +377,7 @@ describe("range chips", () => {
       ...baseInputs,
       activeFilters: { restrictionUntilTo: "2024-12-31" },
     });
-    expect(desc.label).toBe("< 2024-12-31");
-    expect(desc.tooltip).toBe("Restriction until to: < 2024-12-31");
+    expect(desc.label).toBe("End of restriction < 31.12.2024");
   });
 
   it("delete clears only that bound", () => {

@@ -2,19 +2,20 @@
 import PolygonIcon from "../../../../assets/icons/polygon.svg?react";
 import type { TFunction } from "i18next";
 import type { Codelist, Workgroup } from "../../../../api/generated";
-import { capitalizeFirstLetter } from "../../../../utils";
+import { formatWithThousandsSeparator } from "../../../../components/form/formUtils.ts";
+import { capitalizeFirstLetter, formatDate } from "../../../../utils";
 import { FilterKey } from "../../filterParsers.ts";
 import { PolygonVertices } from "../../polygonFilter.ts";
 
-type ChipDescriptor = {
+export interface ChipDescriptor {
   id: string;
   // The chip text, or its accessible name when an icon is shown instead.
   label: string;
-  icon?: FC<SVGProps<SVGSVGElement>>;
-  tooltip?: string;
   testId: string;
   onDelete: () => void;
-};
+  icon?: FC<SVGProps<SVGSVGElement>>;
+  tooltip?: string;
+}
 
 type FilterFieldMeta =
   | { type: "multiSelectCodelist"; labelKey: string; schema: string }
@@ -28,9 +29,11 @@ type FilterFieldMeta =
       type: "text";
       labelKey: string;
       translateValue?: (v: string, t: TFunction) => string;
+      // Shows "Category: value" as the label instead of only the value with the category in a tooltip.
+      categoryInLabel?: true;
     }
-  | { type: "rangeMin"; labelKey: string; boundLabel: "min" | "from" }
-  | { type: "rangeMax"; labelKey: string; boundLabel: "max" | "to" }
+  | { type: "rangeMin"; labelKey: string }
+  | { type: "rangeMax"; labelKey: string }
   | { type: "nullableBoolean"; labelKey: string; allowNull: boolean }
   | { type: "polygon" };
 
@@ -85,15 +88,17 @@ export const FilterFieldMetaData = {
   logToolTypeId: { type: "multiSelectCodelist", labelKey: "toolType", schema: "log_tool_type" },
   sourceTypeId: { type: "multiSelectCodelist", labelKey: "sourceType", schema: "source_type" },
   identifierTypeId: { type: "multiSelectCodelist", labelKey: "boreholeIdentifier", schema: "borehole_identifier" },
-  identifierValue: { type: "text", labelKey: "boreholeIdentifierValue" },
-  restrictionUntilFrom: { type: "rangeMin", labelKey: "restrictionUntil", boundLabel: "from" },
-  restrictionUntilTo: { type: "rangeMax", labelKey: "restrictionUntil", boundLabel: "to" },
-  totalDepthMin: { type: "rangeMin", labelKey: "totalDepth", boundLabel: "min" },
-  totalDepthMax: { type: "rangeMax", labelKey: "totalDepth", boundLabel: "max" },
-  topBedrockFreshMdMin: { type: "rangeMin", labelKey: "topBedrockFreshMd", boundLabel: "min" },
-  topBedrockFreshMdMax: { type: "rangeMax", labelKey: "topBedrockFreshMd", boundLabel: "max" },
-  topBedrockWeatheredMdMin: { type: "rangeMin", labelKey: "topBedrockWeatheredMd", boundLabel: "min" },
-  topBedrockWeatheredMdMax: { type: "rangeMax", labelKey: "topBedrockWeatheredMd", boundLabel: "max" },
+  // ID codes are often bare numbers that mean nothing without the attribute name.
+  identifierValue: { type: "text", labelKey: "boreholeIdentifierValue", categoryInLabel: true },
+  // Range chips name their attribute without the unit, so the label keys differ from the filter panel's.
+  restrictionUntilFrom: { type: "rangeMin", labelKey: "restrictionUntil" },
+  restrictionUntilTo: { type: "rangeMax", labelKey: "restrictionUntil" },
+  totalDepthMin: { type: "rangeMin", labelKey: "boreholeLength" },
+  totalDepthMax: { type: "rangeMax", labelKey: "boreholeLength" },
+  topBedrockFreshMdMin: { type: "rangeMin", labelKey: "topBedrockFresh" },
+  topBedrockFreshMdMax: { type: "rangeMax", labelKey: "topBedrockFresh" },
+  topBedrockWeatheredMdMin: { type: "rangeMin", labelKey: "topBedrockWeathered" },
+  topBedrockWeatheredMdMax: { type: "rangeMax", labelKey: "topBedrockWeathered" },
   nationalInterest: { type: "nullableBoolean", labelKey: "nationalInterest", allowNull: true },
   coreRepositoryStored: { type: "nullableBoolean", labelKey: "coreRepositoryStored", allowNull: true },
   topBedrockIntersected: { type: "nullableBoolean", labelKey: "topBedrockIntersected", allowNull: true },
@@ -206,6 +211,14 @@ function buildStringMultiSelectDescriptors(
   });
 }
 
+// Number bounds keep every typed decimal, as the depth inputs show them.
+const maxTypedDecimals = 20;
+
+// Depth bounds are numbers, restriction bounds are ISO dates.
+function formatRangeBound(value: string | number): string {
+  return typeof value === "number" ? formatWithThousandsSeparator(0, maxTypedDecimals, value) : formatDate(value);
+}
+
 function buildRangeBoundDescriptor(
   key: FilterKey,
   meta: Extract<FilterFieldMeta, { type: "rangeMin" | "rangeMax" }>,
@@ -216,13 +229,11 @@ function buildRangeBoundDescriptor(
   // URL can legitimately carry "") shouldn't surface as active filters.
   if (typeof value === "string" && value.trim().length === 0) return null;
   const categoryLabel = resolveCategoryLabel(meta, inputs);
-  const boundWord = meta.boundLabel;
   const symbol = meta.type === "rangeMin" ? ">" : "<";
-  const label = `${symbol} ${value}`;
   return {
     id: key,
-    label,
-    tooltip: `${categoryLabel} ${boundWord}: ${label}`,
+    // Already contains both category + value, so no tooltip is needed.
+    label: `${categoryLabel} ${symbol} ${formatRangeBound(value)}`,
     testId: `filter-chip-${key}`,
     onDelete: () => inputs.clearField(key),
   };
@@ -269,13 +280,11 @@ function buildTextDescriptor(
   if (value.trim().length === 0) return null;
   const categoryLabel = resolveCategoryLabel(meta, inputs);
   const valueLabel = meta.translateValue ? meta.translateValue(value, inputs.t) : value;
-  return {
-    id: key,
-    label: valueLabel,
-    tooltip: `${categoryLabel}: ${valueLabel}`,
-    testId: `filter-chip-${key}`,
-    onDelete: () => inputs.clearField(key),
-  };
+  const categoryAndValue = `${categoryLabel}: ${valueLabel}`;
+  const descriptorBase = { id: key, testId: `filter-chip-${key}`, onDelete: () => inputs.clearField(key) };
+  return meta.categoryInLabel
+    ? { ...descriptorBase, label: categoryAndValue }
+    : { ...descriptorBase, label: valueLabel, tooltip: categoryAndValue };
 }
 
 // The polygon has no value to show as text, so its chip shows the polygon icon.

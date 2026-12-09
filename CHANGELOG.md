@@ -24,6 +24,7 @@
 - When zooming in on the overview map, the clusters give way to the individual boreholes two zoom levels earlier.
 - The borehole API (`GET /api/v2/borehole/{id}`) no longer returns the borehole's child data (stratigraphies, completions, sections, observations, attachments, log runs, borehole geometry and the workflow history). It returns a new `availability` object that tells which kinds of child data exist; each kind is still available from its own endpoint. `PUT /api/v2/borehole` answers 204 No Content instead of returning the borehole.
 - The name, original name, project name and ID code filters in the overview match whole words instead of any part of a value: `B1` finds `B1/2` and `KB B1` but no longer `B12` or `GB12`, and `12` no longer finds `12345`. A change between letter and digit also ends a word, so `KB` finds `KB12`. All four filters suggest values while typing, the ID code included, with the best matches first and the number of boreholes each returns. Bookmarked filter links may return fewer boreholes. These filters take at most 200 characters: the overview accepts no longer input, and the borehole filter API, suggestions included, rejects longer values with 400 Bad Request.
+- The filter chips of the ID code, depth and restriction date filters in the overview name their attribute, for example `Borehole length > 1'250` or `ID code: 1`, instead of showing only the value. Depths show thousands separators and dates the format 31.12.2024. A filter chip cut off by the width of the filter panel shows its full text on hover.
 
 ### Fixed
 - Boreholes get the municipality they lie in today. Before, they got the municipality as of 1850, for example "Madretsch" instead of "Biel/Bienne". To correct existing boreholes, run the maintenance task "Migrate Locations" with "only missing" switched off after the update.
@@ -37,6 +38,7 @@
 - Filter values in a link or from the previous visit that the filter panel cannot produce, such as an impossible date, an unknown workflow status or a list of more than 100 entries, are ignored instead of showing an error page.
 - A date typed into the restriction filter of the overview is applied whatever its year. Before, a year up to 1800 was ignored without notice while the field kept showing it.
 - With the PDF view open, the history in the status tab of a borehole narrows to make room, and the review and approval tables scroll sideways when the space left is too narrow. Before, the left part with the workflow status and its buttons was cut off and could not be scrolled to.
+- Icons next to long text keep their size. Before, the delete icon of a long filter chip in the overview shrank to a tiny cross.
 
 ## v2.2.115 - 2026-11-16
 
