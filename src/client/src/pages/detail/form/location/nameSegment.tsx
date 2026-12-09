@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { UseFormReturn } from "react-hook-form";
 import { Card } from "@mui/material";
+import { useCurrentUser } from "../../../../api/user.ts";
 import { useAuth } from "../../../../auth/useBoreholesAuth.tsx";
-import { FormContainer, FormInput, FormInputDisplayOnly } from "../../../../components/form/form.ts";
+import { FormContainer, FormInput, FormInputDisplayOnly, FormSelect } from "../../../../components/form/form.ts";
 import { FormSegmentBox } from "../../../../components/styledComponents";
 import { BoreholeFormInputs } from "../borehole/boreholePanelInterfaces.ts";
+import { getWorkgroupsToMoveInto } from "../workflow/workflowRole.ts";
 import { LocationBaseProps } from "./locationPanelInterfaces.tsx";
 
 interface NameSegmentProps extends LocationBaseProps {
@@ -12,6 +14,10 @@ interface NameSegmentProps extends LocationBaseProps {
 }
 const NameSegment = ({ borehole, formMethods }: NameSegmentProps) => {
   const auth = useAuth();
+  const { data: currentUser } = useCurrentUser();
+  const workgroupOptions = borehole.workgroup
+    ? getWorkgroupsToMoveInto(currentUser, borehole.workflow?.status, borehole.workgroup)
+    : [];
   const originalName = formMethods.watch("originalName");
   const alternateName = formMethods.watch("name");
   const { defaultValues } = formMethods.formState;
@@ -44,7 +50,17 @@ const NameSegment = ({ borehole, formMethods }: NameSegmentProps) => {
           {!auth.anonymousModeEnabled && (
             <FormContainer direction="row">
               <FormInput fieldName={"originalName"} label={"originalName"} value={borehole?.originalName} />
-              <FormInputDisplayOnly label={"workgroup"} value={borehole?.workgroup?.name} />
+              {workgroupOptions.length > 1 ? (
+                <FormSelect
+                  fieldName={"workgroupId"}
+                  label={"workgroup"}
+                  selected={borehole.workgroupId}
+                  values={workgroupOptions.map(workgroup => ({ key: workgroup.id, name: workgroup.name }))}
+                  canReset={false}
+                />
+              ) : (
+                <FormInputDisplayOnly label={"workgroup"} value={borehole?.workgroup?.name} />
+              )}
             </FormContainer>
           )}
           <FormContainer direction="row">

@@ -19,7 +19,9 @@ public class BoreholeControllerTest
     private const string AdminSubjectId = "sub_admin";
     private const string EditorSubjectId = "sub_editor";
     private const int DefaultWorkgroupId = 1;
+    private const int ReviewerUserId = 3;
     private const string SourceTypeCodelistIdsField = "sourceTypeCodelistIds";
+    private const string WorkgroupIdField = "workgroupId";
     private int boreholeId;
 
     private BdmsContext context;
@@ -55,6 +57,12 @@ public class BoreholeControllerTest
         boreholePermissionServiceMock
             .Setup(x => x.GetBoreholeIdsUserCannotManageAsync(It.IsAny<string?>(), It.IsAny<IReadOnlyCollection<int>>()))
             .ReturnsAsync(Array.Empty<int>());
+        boreholePermissionServiceMock
+            .Setup(x => x.GetBoreholeIdsUserCannotMoveAsync(It.IsAny<string?>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int?>()))
+            .ReturnsAsync(Array.Empty<int>());
+        boreholePermissionServiceMock
+            .Setup(x => x.GetBoreholeIdsUserCannotMoveAsync(It.IsAny<string?>(), It.IsAny<IReadOnlyCollection<int>>(), noPermissionWorkgroupId))
+            .Returns((string? _, IReadOnlyCollection<int> boreholeIds, int? _) => Task.FromResult<IReadOnlyList<int>>(boreholeIds.ToList()));
         boreholePermissionServiceMock
             .Setup(x => x.HasUserRoleOnWorkgroupAsync(It.IsAny<string?>(), noPermissionWorkgroupId, It.IsAny<Role>()))
             .ReturnsAsync(false);
@@ -389,6 +397,72 @@ public class BoreholeControllerTest
 
         var reloaded = await context.Boreholes.AsNoTracking().SingleAsync(b => b.Id == existing.Id);
         Assert.AreEqual(originalWorkgroupId, reloaded.WorkgroupId, "The borehole must not be moved to an unauthorized workgroup.");
+    }
+
+    [TestMethod]
+    public async Task EditMovingBoreholeAppliesWorkflowMoveRules()
+    {
+        var borehole = await PrepareBoreholeInReviewAsync(assigneeId: ReviewerUserId);
+        var targetWorkgroup = await GetMoveTargetWorkgroupAsync();
+        var changeCountBefore = await CountWorkflowChangesAsync(borehole.Id);
+
+        var response = await controller.EditAsync(await GetBoreholeForEditAsync(borehole.Id, targetWorkgroup.Id));
+        ActionResultAssert.IsNoContent(response.Result);
+
+        var moved = await context.Boreholes.AsNoTracking().SingleAsync(b => b.Id == borehole.Id);
+        Assert.AreEqual(targetWorkgroup.Id, moved.WorkgroupId);
+
+        var workflow = await GetWorkflowAsync(borehole.Id);
+        Assert.AreEqual(WorkflowStatus.InReview, workflow.Status);
+        Assert.IsFalse(workflow.ReviewedTabs.General);
+        Assert.IsFalse(workflow.PublishedTabs.General);
+        Assert.IsTrue(workflow.ReviewedTabs.Location, "Checkmarks of other tabs must stay.");
+        Assert.IsFalse(workflow.HasRequestedChanges);
+        Assert.IsNull(workflow.AssigneeId, "The reviewer has no role in the target workgroup and must lose the assignment.");
+        Assert.AreEqual(changeCountBefore, workflow.Changes.Count, "A move keeps the status, so it adds no workflow history entry.");
+    }
+
+    [TestMethod]
+    public async Task EditMovingBoreholeKeepsAssigneeWithRequiredRoleInTarget()
+    {
+        var borehole = await PrepareBoreholeInReviewAsync(assigneeId: ReviewerUserId);
+        var targetWorkgroup = await GetMoveTargetWorkgroupAsync();
+        context.UserWorkgroupRoles.Add(new UserWorkgroupRole { UserId = ReviewerUserId, WorkgroupId = targetWorkgroup.Id, Role = Role.Reviewer });
+        await context.SaveChangesAsync();
+
+        var response = await controller.EditAsync(await GetBoreholeForEditAsync(borehole.Id, targetWorkgroup.Id));
+        ActionResultAssert.IsNoContent(response.Result);
+
+        var workflow = await GetWorkflowAsync(borehole.Id);
+        Assert.AreEqual(ReviewerUserId, workflow.AssigneeId);
+    }
+
+    [TestMethod]
+    public async Task EditWithoutWorkgroupChangeKeepsWorkflowUntouched()
+    {
+        var borehole = await PrepareBoreholeInReviewAsync();
+        var changeCountBefore = await CountWorkflowChangesAsync(borehole.Id);
+
+        var response = await controller.EditAsync(await GetBoreholeForEditAsync(borehole.Id, DefaultWorkgroupId));
+        ActionResultAssert.IsNoContent(response.Result);
+
+        var workflow = await GetWorkflowAsync(borehole.Id);
+        Assert.IsTrue(workflow.ReviewedTabs.General);
+        Assert.IsTrue(workflow.HasRequestedChanges);
+        Assert.AreEqual(changeCountBefore, workflow.Changes.Count);
+    }
+
+    [TestMethod]
+    public async Task EditMovingBoreholeToUnknownWorkgroupReturnsNotFound()
+    {
+        var borehole = await PrepareBoreholeInReviewAsync();
+        var unknownWorkgroupId = await context.Workgroups.MaxAsync(w => w.Id) + 1;
+
+        var response = await controller.EditAsync(await GetBoreholeForEditAsync(borehole.Id, unknownWorkgroupId));
+        ActionResultAssert.IsNotFound(response.Result);
+
+        var workflow = await GetWorkflowAsync(borehole.Id);
+        Assert.IsTrue(workflow.HasRequestedChanges, "Nothing may change when the target workgroup does not exist.");
     }
 
     [TestMethod]
@@ -1666,7 +1740,7 @@ public class BoreholeControllerTest
         {
             BoreholeIds = new(ids),
             Update = new BoreholeBulkUpdate { WorkgroupId = noPermissionWorkgroupId },
-            FieldsToUpdate = new() { "workgroupId" },
+            FieldsToUpdate = new() { WorkgroupIdField },
         };
 
         var response = await controller.BulkEditAsync(request);
@@ -1702,7 +1776,7 @@ public class BoreholeControllerTest
         {
             BoreholeIds = new(ids),
             Update = new BoreholeBulkUpdate { WorkgroupId = targetWorkgroupId },
-            FieldsToUpdate = new() { "workgroupId" },
+            FieldsToUpdate = new() { WorkgroupIdField },
         };
 
         var response = await controller.BulkEditAsync(request);
@@ -1714,6 +1788,116 @@ public class BoreholeControllerTest
             Assert.AreEqual(targetWorkgroupId, borehole.WorkgroupId);
         }
     }
+
+    [TestMethod]
+    public async Task BulkEditMovingBoreholesAppliesWorkflowMoveRules()
+    {
+        var first = await PrepareBoreholeInReviewAsync(assigneeId: ReviewerUserId);
+        var second = await PrepareBoreholeInReviewAsync(skip: 1);
+        var targetWorkgroup = await GetMoveTargetWorkgroupAsync();
+        var changeCountsBefore = new Dictionary<int, int>
+        {
+            [first.Id] = await CountWorkflowChangesAsync(first.Id),
+            [second.Id] = await CountWorkflowChangesAsync(second.Id),
+        };
+
+        var request = new BoreholeBulkUpdateRequest
+        {
+            BoreholeIds = new() { first.Id, second.Id },
+            Update = new BoreholeBulkUpdate { WorkgroupId = targetWorkgroup.Id },
+            FieldsToUpdate = new() { WorkgroupIdField },
+        };
+
+        var response = await controller.BulkEditAsync(request);
+        ActionResultAssert.IsOk(response);
+
+        foreach (var id in new[] { first.Id, second.Id })
+        {
+            var workflow = await GetWorkflowAsync(id);
+            Assert.AreEqual(WorkflowStatus.InReview, workflow.Status);
+            Assert.IsFalse(workflow.ReviewedTabs.General);
+            Assert.IsFalse(workflow.PublishedTabs.General);
+            Assert.IsTrue(workflow.ReviewedTabs.Location, "Checkmarks of other tabs must stay.");
+            Assert.IsFalse(workflow.HasRequestedChanges);
+            Assert.AreEqual(changeCountsBefore[id], workflow.Changes.Count, "A move keeps the status, so it adds no workflow history entry.");
+        }
+
+        var firstWorkflow = await GetWorkflowAsync(first.Id);
+        Assert.IsNull(firstWorkflow.AssigneeId, "The reviewer has no role in the target workgroup and must lose the assignment.");
+    }
+
+    [TestMethod]
+    public async Task BulkEditLeavesBoreholeAlreadyInTargetWorkgroupUntouched()
+    {
+        var borehole = await PrepareBoreholeInReviewAsync();
+        var changeCountBefore = await CountWorkflowChangesAsync(borehole.Id);
+
+        var request = new BoreholeBulkUpdateRequest
+        {
+            BoreholeIds = new() { borehole.Id },
+            Update = new BoreholeBulkUpdate { WorkgroupId = DefaultWorkgroupId },
+            FieldsToUpdate = new() { WorkgroupIdField },
+        };
+
+        var response = await controller.BulkEditAsync(request);
+        ActionResultAssert.IsOk(response);
+
+        var workflow = await GetWorkflowAsync(borehole.Id);
+        Assert.IsTrue(workflow.ReviewedTabs.General);
+        Assert.IsTrue(workflow.HasRequestedChanges);
+        Assert.AreEqual(changeCountBefore, workflow.Changes.Count);
+    }
+
+    /// <summary>
+    /// Puts a borehole of the default workgroup in review, with its "changes requested" flag and General and Location
+    /// checkmarks set, so a test can see which of them a move keeps.
+    /// </summary>
+    private async Task<Borehole> PrepareBoreholeInReviewAsync(int? assigneeId = null, int skip = 0)
+    {
+        var borehole = await context.Boreholes
+            .Include(b => b.Workflow.ReviewedTabs)
+            .Include(b => b.Workflow.PublishedTabs)
+            .Where(b => b.Workflow != null && b.WorkgroupId == DefaultWorkgroupId)
+            .OrderBy(b => b.Id)
+            .Skip(skip)
+            .FirstAsync();
+
+        var workflow = borehole.Workflow;
+        workflow.Status = WorkflowStatus.InReview;
+        workflow.HasRequestedChanges = true;
+        workflow.AssigneeId = assigneeId;
+        workflow.ReviewedTabs.General = true;
+        workflow.ReviewedTabs.Location = true;
+        workflow.PublishedTabs.General = true;
+        await context.SaveChangesAsync();
+
+        return borehole;
+    }
+
+    private Task<Workgroup> GetMoveTargetWorkgroupAsync()
+        => context.Workgroups
+            .AsNoTracking()
+            .Where(w => w.Id != DefaultWorkgroupId && w.Id != noPermissionWorkgroupId)
+            .OrderBy(w => w.Id)
+            .FirstAsync();
+
+    private async Task<Borehole> GetBoreholeForEditAsync(int id, int workgroupId)
+    {
+        var borehole = await context.Boreholes.AsNoTracking().SingleAsync(b => b.Id == id);
+        borehole.WorkgroupId = workgroupId;
+        return borehole;
+    }
+
+    private Task<Workflow> GetWorkflowAsync(int boreholeId)
+        => context.Workflows
+            .AsNoTracking()
+            .Include(w => w.ReviewedTabs)
+            .Include(w => w.PublishedTabs)
+            .Include(w => w.Changes)
+            .SingleAsync(w => w.BoreholeId == boreholeId);
+
+    private Task<int> CountWorkflowChangesAsync(int boreholeId)
+        => context.WorkflowChanges.CountAsync(c => c.Workflow.BoreholeId == boreholeId);
 
     [TestMethod]
     public async Task BulkEditWithUnknownFieldReturnsBadRequest()

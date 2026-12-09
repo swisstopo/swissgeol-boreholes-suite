@@ -57,6 +57,20 @@ public interface IBoreholePermissionService
     Task<IReadOnlyList<int>> GetBoreholeIdsUserCannotEditAsync(string? subjectId, IReadOnlyCollection<int> boreholeIds);
 
     /// <summary>
+    /// Returns the subset of <paramref name="boreholeIds"/> that the <see cref="User"/> with <paramref name="subjectId"/> cannot
+    /// move into the workgroup with <paramref name="targetWorkgroupId"/>, fetching the user and all boreholes in a single
+    /// round-trip each. A moved borehole keeps its workflow status, so the user needs, in the target workgroup, the role that
+    /// editing the borehole in its status requires. A borehole without a workflow counts as a draft, and a borehole id that
+    /// does not exist is treated as not movable. Whether the user may edit the boreholes at all is checked separately by
+    /// <see cref="GetBoreholeIdsUserCannotEditAsync"/>.
+    /// </summary>
+    /// <param name="subjectId">The <see cref="User.SubjectId"/> of the current user.</param>
+    /// <param name="boreholeIds">The <see cref="Borehole.Id"/>s to check.</param>
+    /// <param name="targetWorkgroupId">The <see cref="Workgroup.Id"/> the boreholes are to be moved into.</param>
+    /// <returns>The distinct ids the user is not allowed to move; empty if the user may move all of them.</returns>
+    Task<IReadOnlyList<int>> GetBoreholeIdsUserCannotMoveAsync(string? subjectId, IReadOnlyCollection<int> boreholeIds, int? targetWorkgroupId);
+
+    /// <summary>
     /// Batch equivalent of <see cref="CanManageBoreholeAsync"/>: returns the subset of <paramref name="boreholeIds"/>
     /// that the <see cref="User"/> with <paramref name="subjectId"/> cannot manage, fetching the user and all
     /// boreholes in a single round-trip each. A borehole id that does not exist is treated as not allowed.

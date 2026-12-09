@@ -450,7 +450,7 @@
         "tags": [
           "Borehole"
         ],
-        "summary": "Asynchronously applies the same set of field changes to multiple boreholes.\r\nOnly the properties named in BDMS.Models.BoreholeBulkUpdateRequest.FieldsToUpdate are written.\r\nThe whole batch is rejected (nothing is saved) if the current user cannot edit any selected borehole.\r\nResets the workflow tab status of any tab whose fields were changed.",
+        "summary": "Asynchronously applies the same set of field changes to multiple boreholes.\r\nOnly the properties named in BDMS.Models.BoreholeBulkUpdateRequest.FieldsToUpdate are written.\r\nThe whole batch is rejected (nothing is saved) if the current user cannot edit any selected borehole.\r\nResets the workflow tab status of any tab whose fields were changed.\r\nMoving boreholes into another workgroup applies the workflow rules of M:BDMS.BoreholeExtensions.MoveToWorkgroup(BDMS.Models.Borehole,System.Int32,BDMS.Models.User),\r\nand the whole batch is rejected if the user lacks, in the target workgroup, the role a selected borehole's status requires.",
         "parameters": [
           {
             "name": "version",

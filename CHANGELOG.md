@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- A borehole can be moved to another workgroup in the General tab of the borehole, when editing. The list offers the workgroups in which the user holds the role the borehole's workflow status needs: at least Editor for a draft, at least Reviewer for a borehole in review. The move keeps the workflow status and the checkmarks of all tabs except General, removes the "changes requested" flag, and keeps the assignee only if they hold that role in the new workgroup. Moving boreholes with the bulk edit follows the same rules, and the move is rejected if the user lacks that role in the new workgroup for any selected borehole.
 - The overview map has a legend that explains the borehole symbols. It switches between the themes drilling purpose, borehole type, restriction, workflow status, borehole length and available contents, and the map draws the symbols of the chosen theme. Available contents shows whether a borehole has profiles, documents or photos, one at a time. The theme, the chosen contents and whether the legend is collapsed are kept in the URL and when returning from a borehole. A button in the legend briefly highlights all boreholes on the map. In the anonymous view instance, the legend shows drilling purpose, borehole type, borehole length and available contents.
 
 ### Changed

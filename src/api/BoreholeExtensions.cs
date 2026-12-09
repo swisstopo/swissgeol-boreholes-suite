@@ -1,4 +1,5 @@
 ﻿using BDMS.Models;
+using BDMS.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace BDMS;
@@ -150,6 +151,35 @@ public static class BoreholeExtensions
         {
             completion.Instrumentations?.MapCasings(casings);
             completion.Backfills?.MapCasings(casings);
+        }
+    }
+
+    /// <summary>
+    /// Moves the <paramref name="borehole"/> into the workgroup with <paramref name="targetWorkgroupId"/>. The workflow keeps its
+    /// status and the checkmarks of every tab except General, where the workgroup is edited. The "changes requested" flag is
+    /// cleared and the assignee stays only if they may edit the borehole in its status within the target workgroup. The status
+    /// does not change, so the move writes no workflow history entry.
+    /// </summary>
+    /// <param name="borehole">The borehole to move, with its <see cref="Borehole.Workflow"/> and the workflow's tab statuses loaded.</param>
+    /// <param name="targetWorkgroupId">The id of the workgroup to move the borehole into.</param>
+    /// <param name="assignee">The workflow's current assignee with their workgroup roles, or <see langword="null"/> if nobody is assigned.</param>
+    public static void MoveToWorkgroup(this Borehole borehole, int targetWorkgroupId, User? assignee)
+    {
+        borehole.WorkgroupId = targetWorkgroupId;
+
+        var workflow = borehole.Workflow;
+        if (workflow is null) return;
+
+        workflow.ReviewedTabs.General = false;
+        workflow.PublishedTabs.General = false;
+        workflow.HasRequestedChanges = false;
+
+        var keepsAssignee = assignee is not null
+            && BoreholePermissionService.HasRoleToEditInWorkgroup(assignee, workflow.Status, targetWorkgroupId);
+        if (!keepsAssignee)
+        {
+            workflow.AssigneeId = null;
+            workflow.Assignee = null;
         }
     }
 
