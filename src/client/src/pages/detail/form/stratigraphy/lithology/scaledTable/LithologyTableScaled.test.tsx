@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Dispatch, SetStateAction } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
@@ -106,5 +107,27 @@ describe("LithologyTableScaled", () => {
     });
     expect(screen.getByTestId("scaled-layer-wrapper-1")).toBeInTheDocument();
     expect(screen.queryByTestId("scaled-layer-wrapper-2")).toBeNull();
+  });
+
+  it("reports layers above 0 m as the start of the content", () => {
+    const setNavState = vi.fn<Dispatch<SetStateAction<NavState>>>();
+    render(
+      <I18nextProvider i18n={i18n}>
+        <LithologyTableScaled
+          lithologies={[]}
+          lithologicalDescriptions={[
+            lithologicalDescription({ id: 11, fromDepth: -0.7, toDepth: 0 }),
+            lithologicalDescription({ id: 12, fromDepth: 0, toDepth: 2.4 }),
+          ]}
+          faciesDescriptions={[]}
+          navState={new NavState({ height: 500 })}
+          setNavState={setNavState}
+        />
+      </I18nextProvider>,
+    );
+    const update = setNavState.mock.lastCall?.[0];
+    const next = typeof update === "function" ? update(new NavState({ height: 500 })) : update;
+    expect(next?.minContent).toBe(-0.7);
+    expect(next?.lensStart).toBe(-0.7);
   });
 });

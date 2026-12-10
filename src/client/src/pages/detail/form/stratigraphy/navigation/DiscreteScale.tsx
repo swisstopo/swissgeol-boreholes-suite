@@ -3,7 +3,7 @@ import { NumericFormat } from "react-number-format";
 import { Box } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { theme } from "../../../../../AppTheme.ts";
-import { NavState } from "./navState.ts";
+import { DEPTH_ROUNDING_TOLERANCE_M, NavState } from "./navState.ts";
 
 type LabelAlignment = "below" | "center" | "above";
 
@@ -84,19 +84,22 @@ export const DiscreteScale: FC<DiscreteScaleProps> = ({ navState, depths }) => {
     const normalized = Array.from(new Set(depths))
       .filter(Number.isFinite)
       .sort((a, b) => a - b);
-    const visible = normalized.filter(d => d >= navState.lensStart && d <= navState.lensEnd);
+    // Without the tolerance, a rounding error in the lens bounds would hide the first or last tick.
+    const visible = normalized.filter(
+      d => d >= navState.lensStart - DEPTH_ROUNDING_TOLERANCE_M && d <= navState.lensEnd + DEPTH_ROUNDING_TOLERANCE_M,
+    );
     const selectedLabels = selectLabelDepths(visible, navState.lensStart, navState.pixelPerMeter);
     return {
       ticks: visible,
       labels: selectedLabels.map(d => {
         let alignment: LabelAlignment = "center";
-        if (selectedLabels.length > 1 && d === 0) alignment = "below";
+        if (selectedLabels.length > 1 && d === navState.minContent) alignment = "below";
         else if (selectedLabels.length > 1 && d === normalized.at(-1)) alignment = "above";
         return { depth: d, alignment };
       }),
       labeledDepths: new Set(selectedLabels),
     };
-  }, [depths, navState.lensStart, navState.lensEnd, navState.pixelPerMeter]);
+  }, [depths, navState.lensStart, navState.lensEnd, navState.pixelPerMeter, navState.minContent]);
 
   return (
     <Box

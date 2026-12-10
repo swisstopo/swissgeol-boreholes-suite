@@ -85,4 +85,28 @@ describe("DiscreteScale", () => {
     expect(labels).toHaveLength(1);
     expect(labels[0].textContent).toBe("41");
   });
+
+  it("aligns the top label below its tick when the content starts above 0 m", () => {
+    // pixelPerMeter = 500 / 3.1. The labels -0.7 and 0 sit about 113 px apart, so both render.
+    const navState = new NavState({
+      lensStart: -0.7,
+      height: 500,
+      contentStarts: { layer: -0.7 },
+      contentHeights: { layer: 2.4 },
+    });
+    const { getByText } = render(<DiscreteScale navState={navState} depths={[-0.7, 0, 2.4]} />);
+    expect(getComputedStyle(getByText("-0.7")).transform).toBe("translateY(140%)");
+    expect(getComputedStyle(getByText("0")).transform).toBe("translateY(50%)");
+  });
+
+  it("labels both ends of content that starts above 0 m", () => {
+    // -0.7 + (2.4 - -0.7) is 2.3999999999999995 in floating point, just short of the last depth.
+    const navState = new NavState({ height: 500 }).setContentRangeFromLayers("layer", [
+      { fromDepth: -0.7, toDepth: 0 },
+      { fromDepth: 0, toDepth: 2.4 },
+    ]);
+    const { getByText } = render(<DiscreteScale navState={navState} depths={[-0.7, 0, 2.4]} />);
+    expect(getByText("-0.7")).toBeInTheDocument();
+    expect(getByText("2.4")).toBeInTheDocument();
+  });
 });

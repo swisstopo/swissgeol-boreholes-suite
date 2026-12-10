@@ -77,4 +77,28 @@ describe("NavigationContainer", () => {
     });
     expect(latest.height).toBe(700);
   });
+
+  it("zooms out to the whole content when it starts above 0 m", () => {
+    let latest: NavState = new NavState();
+    let setLatest: Dispatch<SetStateAction<NavState>> = () => {};
+    const { container } = render(
+      <Harness
+        expose={(state, setState) => {
+          latest = state;
+          setLatest = setState;
+        }}
+      />,
+    );
+    act(() =>
+      setLatest(new NavState({ height: 500, rawLensSize: 50, contentStarts: { c: -20 }, contentHeights: { c: 100 } })),
+    );
+    // jsdom's WheelEvent ignores pageY in the init dict, so it is set after construction.
+    const wheel = new WheelEvent("wheel", { deltaY: 10000, bubbles: true, cancelable: true });
+    Object.defineProperty(wheel, "pageY", { value: 0 });
+    act(() => {
+      (container.firstChild as HTMLElement).dispatchEvent(wheel);
+    });
+    expect(latest.lensStart).toBe(-20);
+    expect(latest.lensSize).toBe(120);
+  });
 });

@@ -119,6 +119,37 @@ describe("useDragPan", () => {
     expect(changes.at(-1)?.lensStart).toBe(0);
   });
 
+  it("clamps lensStart at the content start when content starts above 0 m", () => {
+    const changes: NavState[] = [];
+    const aboveSurface = new NavState({
+      height: 500,
+      rawLensSize: 50,
+      contentStarts: { c: -20 },
+      contentHeights: { c: 100 },
+    });
+    render(<TestHarness initial={aboveSurface} onChange={s => changes.push(s)} />);
+    const container = screen.getByTestId("container");
+    dispatchPointer(container, "pointerdown", 1, 0);
+    dispatchPointer(container, "pointermove", 1, 10000);
+    expect(changes.at(-1)?.lensStart).toBe(-20);
+  });
+
+  it("pans when only the content above 0 m extends beyond the lens", () => {
+    const changes: NavState[] = [];
+    // Content -20 to 50 m is 70 m, more than the 50 m lens.
+    const aboveSurface = new NavState({
+      height: 500,
+      rawLensSize: 50,
+      contentStarts: { c: -20 },
+      contentHeights: { c: 50 },
+    });
+    render(<TestHarness initial={aboveSurface} onChange={s => changes.push(s)} />);
+    const container = screen.getByTestId("container");
+    dispatchPointer(container, "pointerdown", 1, 0);
+    dispatchPointer(container, "pointermove", 1, 10000);
+    expect(changes.at(-1)?.lensStart).toBe(-20);
+  });
+
   it("clamps lensStart at maxContent minus lensSize when dragging beyond the bottom", () => {
     const changes: NavState[] = [];
     render(<TestHarness initial={baseNavState()} onChange={s => changes.push(s)} />);

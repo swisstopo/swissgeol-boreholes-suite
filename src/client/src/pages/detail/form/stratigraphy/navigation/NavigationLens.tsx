@@ -7,6 +7,7 @@ import { Stack } from "@mui/system";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { theme } from "../../../../../AppTheme.ts";
 import { clamp } from "./clamp.ts";
+import { NavigationChild } from "./NavigationChild.tsx";
 import { NavState } from "./navState.ts";
 import { useTypedResizeObserver } from "./useTypedResizeObserver.ts";
 
@@ -47,11 +48,17 @@ export const NavigationLens: FC<NavigationLensProps> = ({ navState, setNavState,
   const [syncedContentHeights, setSyncedContentHeights] = useState(navState.contentHeights);
   if (navState.contentHeights !== syncedContentHeights) {
     setSyncedContentHeights(navState.contentHeights);
-    setBackgroundNavState(prev => prev.with({ contentHeights: { ...navState.contentHeights } }));
+    setBackgroundNavState(prev =>
+      prev.with({
+        contentHeights: { ...navState.contentHeights },
+        contentStarts: { ...navState.contentStarts },
+        lensStart: navState.minContent,
+      }),
+    );
   }
 
   const handleDrag = (_e: DraggableEvent, data: DraggableData) => {
-    const newValue = data.y / backgroundNavState.pixelPerMeter;
+    const newValue = data.y / backgroundNavState.pixelPerMeter + navState.minContent;
     if (!Number.isNaN(newValue) && newValue !== navState.lensStart) {
       setNavState(prev => prev.setLensStart(newValue));
     }
@@ -59,7 +66,9 @@ export const NavigationLens: FC<NavigationLensProps> = ({ navState, setNavState,
 
   const handleMove = (pageFraction: number) =>
     setNavState(prev =>
-      prev.setLensStart(clamp(prev.lensStart + prev.lensSize * pageFraction, 0, prev.maxContent - prev.lensSize)),
+      prev.setLensStart(
+        clamp(prev.lensStart + prev.lensSize * pageFraction, prev.minContent, prev.maxContent - prev.lensSize),
+      ),
     );
 
   const minPixelHeightForDepthLabel = 50;
@@ -67,6 +76,7 @@ export const NavigationLens: FC<NavigationLensProps> = ({ navState, setNavState,
     navState.lensSize === 0
       ? backgroundNavState.height
       : Math.max(12, navState.lensSize * backgroundNavState.pixelPerMeter);
+  const lensTop = (navState.lensStart - navState.minContent) * backgroundNavState.pixelPerMeter;
 
   const upButton = (
     <Button
@@ -90,7 +100,9 @@ export const NavigationLens: FC<NavigationLensProps> = ({ navState, setNavState,
         background: theme.palette.neutral.main,
         gridArea: "lens-body",
       }}>
-      {renderBackground(backgroundNavState, setBackgroundNavState)}
+      <NavigationChild navState={backgroundNavState} sx={{ height: "100%" }}>
+        {renderBackground(backgroundNavState, setBackgroundNavState)}
+      </NavigationChild>
       <BackgroundShade
         sx={{
           bottom:
@@ -101,7 +113,7 @@ export const NavigationLens: FC<NavigationLensProps> = ({ navState, setNavState,
       />
       <BackgroundShade
         sx={{
-          top: navState.lensStart * backgroundNavState.pixelPerMeter + lensHeight + "px",
+          top: lensTop + lensHeight + "px",
         }}
       />
       <Draggable
@@ -109,7 +121,7 @@ export const NavigationLens: FC<NavigationLensProps> = ({ navState, setNavState,
         bounds="parent"
         nodeRef={lensRef as RefObject<HTMLDivElement>}
         position={{
-          y: navState.lensStart * backgroundNavState.pixelPerMeter,
+          y: lensTop,
           x: 0,
         }}
         onDrag={handleDrag}

@@ -27,6 +27,7 @@
 - The filter chips of the ID code, depth and restriction date filters in the overview name their attribute, for example `Borehole length > 1'250` or `ID code: 1`, instead of showing only the value. Depths show thousands separators and dates the format 31.12.2024. A filter chip cut off by the width of the filter panel shows its full text on hover.
 
 ### Fixed
+- The lithology tab shows layers with a negative depth (above the reference point) when not editing. Before, the depth scale started at 0 m and hid them.
 - Boreholes get the municipality they lie in today. Before, they got the municipality as of 1850, for example "Madretsch" instead of "Biel/Bienne". To correct existing boreholes, run the maintenance task "Migrate Locations" with "only missing" switched off after the update.
 - Removing a filter while a polygon filter is active shows all boreholes in the polygon again instead of keeping the removed filter's restriction. The counts in the filter panel and the search suggestions now also take the polygon into account.
 - Boreholes with many lithology layers no longer make the detail page slow. Starting and stopping editing, saving a form and changing the workflow status no longer reload all of the borehole's data.
