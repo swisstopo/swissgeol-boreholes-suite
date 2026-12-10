@@ -40,6 +40,7 @@
 - The log run dialog shows only a cancel button when the borehole is not being edited. Before, it also showed an apply button that had nothing to apply.
 - Clicking into a read-only number field, such as the depths of a log run when the borehole is not being edited, no longer marks it as required although it shows a value.
 - Sorting photos by depth in the attachments table now orders them by depth value instead of alphabetically.
+- Saving changes to the "Public" setting of photos sends them once. Before, they were sent twice, and an error on the first attempt was not shown.
 
 ## v2.2.115 - 2026-11-16
 

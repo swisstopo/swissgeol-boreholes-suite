@@ -54,7 +54,6 @@ export const Photos: FC<PhotosProps> = ({ boreholeId }) => {
         id: key as number,
         public: value.public ?? false,
       }));
-      await updatePhotos(updatedRowsArray);
       try {
         await updatePhotos(updatedRowsArray);
         return true;
