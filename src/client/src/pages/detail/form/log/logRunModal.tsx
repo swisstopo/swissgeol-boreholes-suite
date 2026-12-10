@@ -271,7 +271,8 @@ export const LogRunModal: FC<LogRunModalProps> = ({ logRun, updateLogRun, runs }
       title={logRun.id === 0 ? t("newLogRun") : (logRun.runNumber ?? "-")}
       onClose={cancelDialog}
       onApply={applyDialog}
-      isApplyDisabled={!formState.isValid && Object.keys(formState.errors).length > 0}>
+      isApplyDisabled={!formState.isValid && Object.keys(formState.errors).length > 0}
+      isApplyHidden={!editingEnabled}>
       <FormProvider {...formMethods}>
         <BoreholesCard data-cy="logRun-general" title={t("generalInformation")}>
           <FormContainer>
