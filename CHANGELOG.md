@@ -8,7 +8,6 @@
 
 ### Changed
 - Dataextraction service was updated to v1.2.2.
-- Dataextraction service was updated to v1.2.2-rc.
 - The overview map no longer colours the boreholes by restriction by default; it shows the drilling purpose, with new symbols.
 - The borehole table on the overview is only as high as its rows, up to half the window, so the map gets the remaining space.
 - Hovering a borehole on the overview map, or its row in the table, outlines its symbol in purple. A popover lists the boreholes under the pointer, or those of a hovered cluster, with their symbol, name and value in the active legend theme. Clicking a single borehole opens it; clicking overlapping boreholes keeps the popover open, outlines them in pink and lists them as links. Escape, a click on the map or zooming out closes it.
