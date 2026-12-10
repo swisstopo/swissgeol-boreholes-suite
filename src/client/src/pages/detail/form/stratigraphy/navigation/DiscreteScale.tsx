@@ -35,6 +35,9 @@ const DepthLabel = styled(NumericFormat, {
 const TICK_LENGTH_PX = 12;
 const LABELED_TICK_LENGTH_PX = 32;
 const MIN_LABEL_GAP_PX = 28;
+// The lens bounds are float sums (lensStart + lensSize) that can miss a depth at the content
+// boundary by a rounding error, which would hide the first or last tick.
+const BOUNDARY_TOLERANCE_M = 1e-9;
 
 interface DiscreteScaleProps {
   navState: NavState;
@@ -84,19 +87,21 @@ export const DiscreteScale: FC<DiscreteScaleProps> = ({ navState, depths }) => {
     const normalized = Array.from(new Set(depths))
       .filter(Number.isFinite)
       .sort((a, b) => a - b);
-    const visible = normalized.filter(d => d >= navState.lensStart && d <= navState.lensEnd);
+    const visible = normalized.filter(
+      d => d >= navState.lensStart - BOUNDARY_TOLERANCE_M && d <= navState.lensEnd + BOUNDARY_TOLERANCE_M,
+    );
     const selectedLabels = selectLabelDepths(visible, navState.lensStart, navState.pixelPerMeter);
     return {
       ticks: visible,
       labels: selectedLabels.map(d => {
         let alignment: LabelAlignment = "center";
-        if (selectedLabels.length > 1 && d === 0) alignment = "below";
+        if (selectedLabels.length > 1 && d === navState.minContent) alignment = "below";
         else if (selectedLabels.length > 1 && d === normalized.at(-1)) alignment = "above";
         return { depth: d, alignment };
       }),
       labeledDepths: new Set(selectedLabels),
     };
-  }, [depths, navState.lensStart, navState.lensEnd, navState.pixelPerMeter]);
+  }, [depths, navState.lensStart, navState.lensEnd, navState.pixelPerMeter, navState.minContent]);
 
   return (
     <Box

@@ -39,9 +39,9 @@ export const LithologyTableScaled: FC<LithologyTableScaledProps> = ({
   useEffect(() => {
     setNavState(prev =>
       prev
-        .setContentHeightFromLayers("lithology", validLithologies)
-        .setContentHeightFromLayers("lithologicalDescription", validDescriptions)
-        .setContentHeightFromLayers("faciesDescription", validFacies),
+        .setContentRangeFromLayers("lithology", validLithologies)
+        .setContentRangeFromLayers("lithologicalDescription", validDescriptions)
+        .setContentRangeFromLayers("faciesDescription", validFacies),
     );
   }, [validLithologies, validDescriptions, validFacies, setNavState]);
 

@@ -46,7 +46,7 @@ export const NavigationContainer: FC<NavigationContainerProps> = ({
 
     // calculate new lensSize
     const newLensSize = navState.lensSize * 1.001 ** event.deltaY;
-    const clampedLensSize = clamp(newLensSize, 0.5, navState.maxContent);
+    const clampedLensSize = clamp(newLensSize, 0.5, navState.contentSize);
 
     // Anchor the zoom at the pointer: compute the pointer's fraction within the body area.
     // navState.height is the body's pixel height; bodyRef provides its absolute top.
@@ -57,7 +57,7 @@ export const NavigationContainer: FC<NavigationContainerProps> = ({
     // calculate new lensStart
     const clampedLensStart = clamp(
       navState.lensStart + (navState.lensSize - clampedLensSize) * fraction,
-      0,
+      navState.minContent,
       navState.maxContent - clampedLensSize,
     );
 

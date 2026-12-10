@@ -26,6 +26,7 @@
 - The name, original name, project name and ID code filters in the overview match whole words instead of any part of a value: `B1` finds `B1/2` and `KB B1` but no longer `B12` or `GB12`, and `12` no longer finds `12345`. A change between letter and digit also ends a word, so `KB` finds `KB12`. All four filters suggest values while typing, the ID code included, with the best matches first and the number of boreholes each returns. Bookmarked filter links may return fewer boreholes. These filters take at most 200 characters: the overview accepts no longer input, and the borehole filter API, suggestions included, rejects longer values with 400 Bad Request.
 
 ### Fixed
+- The lithology tab shows layers with a negative depth (above the reference point) when not editing. Before, the depth scale started at 0 m and hid them.
 - Boreholes get the municipality they lie in today. Before, they got the municipality as of 1850, for example "Madretsch" instead of "Biel/Bienne". To correct existing boreholes, run the maintenance task "Migrate Locations" with "only missing" switched off after the update.
 - Removing a filter while a polygon filter is active shows all boreholes in the polygon again instead of keeping the removed filter's restriction. The counts in the filter panel and the search suggestions now also take the polygon into account.
 - Boreholes with many lithology layers no longer make the detail page slow. Starting and stopping editing, saving a form and changing the workflow status no longer reload all of the borehole's data.

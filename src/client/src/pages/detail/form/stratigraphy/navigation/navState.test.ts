@@ -62,4 +62,46 @@ describe("NavState", () => {
     const next = s.setContentHeight("litho", 60);
     expect(next.lensStart + next.lensSize).toBeLessThanOrEqual(60);
   });
+
+  it("setContentRangeFromLayers starts the content at a fromDepth above 0 m", () => {
+    const s = new NavState().setContentRangeFromLayers("litho", [
+      { fromDepth: -0.7, toDepth: 0 },
+      { fromDepth: 0, toDepth: 2.4 },
+    ]);
+    expect(s.minContent).toBe(-0.7);
+    expect(s.maxContent).toBe(2.4);
+    expect(s.contentSize).toBeCloseTo(3.1);
+  });
+
+  it("setContentRangeFromLayers keeps the content start at 0 when every layer starts below 0 m", () => {
+    const s = new NavState().setContentRangeFromLayers("litho", [{ fromDepth: 5, toDepth: 12 }]);
+    expect(s.minContent).toBe(0);
+    expect(s.maxContent).toBe(12);
+  });
+
+  it("uses the content size for lensSize when rawLensSize is 0", () => {
+    const s = new NavState({ rawLensSize: 0, contentStarts: { litho: -20 }, contentHeights: { litho: 80 } });
+    expect(s.lensSize).toBe(100);
+  });
+
+  it("moves the lens up to content that starts above 0 m", () => {
+    const s = new NavState({ height: 310 }).setContentRangeFromLayers("litho", [
+      { fromDepth: -0.7, toDepth: 0 },
+      { fromDepth: 0, toDepth: 2.4 },
+    ]);
+    expect(s.lensStart).toBe(-0.7);
+    expect(s.lensEnd).toBeCloseTo(2.4);
+  });
+
+  it("moves the lens down when the content start drops back to 0 m", () => {
+    const s = new NavState({
+      lensStart: -5,
+      rawLensSize: 10,
+      contentStarts: { litho: -5 },
+      contentHeights: { litho: 100 },
+    });
+    const next = s.setContentRangeFromLayers("litho", [{ fromDepth: 0, toDepth: 100 }]);
+    expect(next.lensStart).toBe(0);
+    expect(next.lensSize).toBe(10);
+  });
 });
