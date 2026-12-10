@@ -16,6 +16,7 @@ import {
   usePhotos,
   useReloadPhotos,
 } from "./photo.ts";
+import { comparePhotoDepths } from "./photoDepth.ts";
 
 interface PhotosProps {
   boreholeId: number;
@@ -102,6 +103,11 @@ export const Photos: FC<PhotosProps> = ({ boreholeId }) => {
         resizable: false,
         width: 150,
         valueGetter: (_value, row) => `${row.fromDepth} - ${row.toDepth}`,
+        sortComparator: (_value1, _value2, cellParams1, cellParams2) =>
+          comparePhotoDepths(
+            apiRef.current.getRow<Photo>(cellParams1.id) ?? {},
+            apiRef.current.getRow<Photo>(cellParams2.id) ?? {},
+          ),
       },
       {
         field: "public",
@@ -114,7 +120,7 @@ export const Photos: FC<PhotosProps> = ({ boreholeId }) => {
         renderCell: getPublicColumnCell,
       },
     ],
-    [t, editingEnabled, getPublicColumnHeader, getPublicColumnCell],
+    [t, apiRef, editingEnabled, getPublicColumnHeader, getPublicColumnCell],
   );
 
   return (

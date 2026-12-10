@@ -39,6 +39,7 @@
 - With the PDF view open, the history in the status tab of a borehole narrows to make room, and the review and approval tables scroll sideways when the space left is too narrow. Before, the left part with the workflow status and its buttons was cut off and could not be scrolled to.
 - The log run dialog shows only a cancel button when the borehole is not being edited. Before, it also showed an apply button that had nothing to apply.
 - Clicking into a read-only number field, such as the depths of a log run when the borehole is not being edited, no longer marks it as required although it shows a value.
+- Sorting photos by depth in the attachments table now orders them by depth value instead of alphabetically.
 
 ## v2.2.115 - 2026-11-16
 
