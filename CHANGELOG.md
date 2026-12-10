@@ -7,7 +7,7 @@
 - The overview map has a legend that explains the borehole symbols. It switches between the themes drilling purpose, borehole type, restriction, workflow status, borehole length and available contents, and the map draws the symbols of the chosen theme. Available contents shows whether a borehole has profiles, documents or photos, one at a time. The theme, the chosen contents and whether the legend is collapsed are kept in the URL and when returning from a borehole. A button in the legend briefly highlights all boreholes on the map. In the anonymous view instance, the legend shows drilling purpose, borehole type, borehole length and available contents.
 
 ### Changed
-- Dataextraction service was updated to v1.2.2-rc.
+- Dataextraction service was updated to v1.2.2.
 - The overview map no longer colours the boreholes by restriction by default; it shows the drilling purpose, with new symbols.
 - The borehole table on the overview is only as high as its rows, up to half the window, so the map gets the remaining space.
 - Hovering a borehole on the overview map, or its row in the table, outlines its symbol in purple. A popover lists the boreholes under the pointer, or those of a hovered cluster, with their symbol, name and value in the active legend theme. Clicking a single borehole opens it; clicking overlapping boreholes keeps the popover open, outlines them in pink and lists them as links. Escape, a click on the map or zooming out closes it.
