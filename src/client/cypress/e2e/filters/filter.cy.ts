@@ -470,4 +470,21 @@ describe("Search filter tests", () => {
     cy.dataCy("boreholes-number-preview").should("have.text", "2");
     cy.url().should("include", "identifierValue=").and("not.include", "identifierTypeId=");
   });
+
+  // ─── FILTER CHIPS ──────────────────────────────────────────────────────────
+  it("shows the full label of a cut-off chip on hover and keeps its delete icon size", () => {
+    const longIdCode = "A".repeat(80);
+    goToRouteAndAcceptTerms(`/?identifierValue=${longIdCode}&totalDepthMin=1250.5`);
+    cy.wait("@borehole_filter");
+    cy.dataCy("show-filter-button").click();
+    cy.dataCy("filter-chip-totalDepthMin").should("have.text", "Borehole length > 1'250.5");
+    // The filter panel label nests the unit-free chip label.
+    cy.contains("Borehole length [m MD]").should("exist");
+    cy.dataCy("filter-chip-identifierValue").find("svg.lucide").should("have.prop", "clientWidth", 16);
+
+    // The short chip is hovered first: had it opened a tooltip, two would show once the cut-off chip opens its own.
+    cy.dataCy("filter-chip-totalDepthMin").trigger("mouseover");
+    cy.dataCy("filter-chip-identifierValue").trigger("mouseover");
+    cy.get('[role="tooltip"]').should("have.length", 1).and("have.text", `ID code: ${longIdCode}`);
+  });
 });

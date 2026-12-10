@@ -1,5 +1,10 @@
 import { saveForm } from "../helpers/buttonHelpers";
-import { checkAllVisibleRows, checkRowWithText, showTableAndWaitForData } from "../helpers/dataGridHelpers";
+import {
+  checkAllVisibleRows,
+  checkRowWithText,
+  showTableAndWaitForData,
+  waitForTableData,
+} from "../helpers/dataGridHelpers";
 import {
   evaluateInput,
   evaluateMultiSelect,
@@ -57,7 +62,8 @@ describe("Test the borehole bulk edit feature.", () => {
 
     giveAdminUser2workgroups();
     goToRouteAndAcceptTerms(`/`);
-    showTableAndWaitForData();
+    // The overview restores the table opened above from the session, so clicking "Show table" would close it again.
+    waitForTableData();
     checkAllVisibleRows();
     cy.contains("button", "Bulk editing").click({ force: true });
 

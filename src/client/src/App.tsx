@@ -133,6 +133,10 @@ const App = () => {
             fontFamily: theme.typography.fontFamily,
             color: theme.palette.secondary.main,
           },
+          // Lucide icons are plain SVGs, so unlike MUI's icons they would shrink next to long text in a flex row.
+          ".lucide": {
+            flexShrink: 0,
+          },
         }}
       />
       <AlertProvider>
