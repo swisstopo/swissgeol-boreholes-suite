@@ -3,7 +3,7 @@ import { NumericFormat } from "react-number-format";
 import { Box } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { theme } from "../../../../../AppTheme.ts";
-import { NavState } from "./navState.ts";
+import { DEPTH_ROUNDING_TOLERANCE_M, NavState } from "./navState.ts";
 
 type LabelAlignment = "below" | "center" | "above";
 
@@ -35,9 +35,6 @@ const DepthLabel = styled(NumericFormat, {
 const TICK_LENGTH_PX = 12;
 const LABELED_TICK_LENGTH_PX = 32;
 const MIN_LABEL_GAP_PX = 28;
-// The lens bounds are float sums (lensStart + lensSize) that can miss a depth at the content
-// boundary by a rounding error, which would hide the first or last tick.
-const BOUNDARY_TOLERANCE_M = 1e-9;
 
 interface DiscreteScaleProps {
   navState: NavState;
@@ -87,8 +84,9 @@ export const DiscreteScale: FC<DiscreteScaleProps> = ({ navState, depths }) => {
     const normalized = Array.from(new Set(depths))
       .filter(Number.isFinite)
       .sort((a, b) => a - b);
+    // Without the tolerance, a rounding error in the lens bounds would hide the first or last tick.
     const visible = normalized.filter(
-      d => d >= navState.lensStart - BOUNDARY_TOLERANCE_M && d <= navState.lensEnd + BOUNDARY_TOLERANCE_M,
+      d => d >= navState.lensStart - DEPTH_ROUNDING_TOLERANCE_M && d <= navState.lensEnd + DEPTH_ROUNDING_TOLERANCE_M,
     );
     const selectedLabels = selectLabelDepths(visible, navState.lensStart, navState.pixelPerMeter);
     return {

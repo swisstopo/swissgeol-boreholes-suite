@@ -1,5 +1,10 @@
 type Heights = Readonly<Record<string, number>>;
 
+// The lens bounds are float sums (lensStart + lensSize) that can miss a content boundary by a
+// rounding error, for example -0.7 + 3.1 gives 2.3999999999999995 instead of 2.4. Comparisons
+// against content boundaries allow this much slack.
+export const DEPTH_ROUNDING_TOLERANCE_M = 1e-9;
+
 interface NavStateInit {
   lensStart?: number;
   rawLensSize?: number;
@@ -95,10 +100,16 @@ export class NavState {
   setContentRangeFromLayers(name: string, layers: ReadonlyArray<DepthRangeLayer> | undefined): NavState {
     const start = layers?.reduce((acc, l) => Math.min(acc, l.fromDepth ?? 0), 0) ?? 0;
     const height = layers?.reduce((acc, l) => Math.max(acc, l.toDepth ?? 0), 0) ?? 0;
-    return this.with({
+    const updated = this.with({
       contentStarts: { ...this.contentStarts, [name]: start },
       contentHeights: { ...this.contentHeights, [name]: height },
-    }).withLensInsideContent();
+    });
+    // A lens at the top of the content stays at the top when the content start moves, so a view
+    // that shows all content keeps doing so.
+    const isLensAtContentStart = this.lensStart === this.minContent;
+    return updated
+      .with({ lensStart: isLensAtContentStart ? updated.minContent : this.lensStart })
+      .withLensInsideContent();
   }
 
   setContentHeight(name: string, height: number): NavState {
@@ -106,7 +117,12 @@ export class NavState {
   }
 
   private withLensInsideContent(): NavState {
-    if (this.lensStart >= this.minContent && this.lensEnd <= this.maxContent) return this;
+    if (
+      this.lensStart >= this.minContent - DEPTH_ROUNDING_TOLERANCE_M &&
+      this.lensEnd <= this.maxContent + DEPTH_ROUNDING_TOLERANCE_M
+    ) {
+      return this;
+    }
     if (this.lensSize >= this.contentSize) {
       return this.with({ lensStart: this.minContent, rawLensSize: this.contentSize });
     }

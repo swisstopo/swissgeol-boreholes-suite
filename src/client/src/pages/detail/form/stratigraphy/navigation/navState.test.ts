@@ -93,6 +93,31 @@ describe("NavState", () => {
     expect(s.lensEnd).toBeCloseTo(2.4);
   });
 
+  it("keeps showing all content when a deeper column follows one that starts above 0 m", () => {
+    const s = new NavState({ height: 500 })
+      .setContentRangeFromLayers("lithology", [{ fromDepth: -0.7, toDepth: 2.4 }])
+      .setContentRangeFromLayers("lithologicalDescription", [{ fromDepth: -0.7, toDepth: 5 }]);
+    expect(s.lensStart).toBe(-0.7);
+    expect(s.lensEnd).toBeCloseTo(5);
+  });
+
+  it("keeps showing all content when the lens end misses the content end by a rounding error", () => {
+    // -0.1 + (0.2 - -0.1) is 0.20000000000000004 in floating point, just past the content end.
+    const s = new NavState({ height: 500 })
+      .setContentRangeFromLayers("lithology", [{ fromDepth: -0.1, toDepth: 0.2 }])
+      .setContentRangeFromLayers("lithologicalDescription", [{ fromDepth: 0, toDepth: 5 }]);
+    expect(s.lensStart).toBe(-0.1);
+    expect(s.lensEnd).toBeCloseTo(5);
+  });
+
+  it("keeps a lens at the top of the content at the top when the content start moves up", () => {
+    const s = new NavState({ height: 500, rawLensSize: 10 })
+      .setContentRangeFromLayers("lithology", [{ fromDepth: -0.7, toDepth: 100 }])
+      .setContentRangeFromLayers("faciesDescription", [{ fromDepth: -2, toDepth: 100 }]);
+    expect(s.lensStart).toBe(-2);
+    expect(s.lensSize).toBe(10);
+  });
+
   it("moves the lens down when the content start drops back to 0 m", () => {
     const s = new NavState({
       lensStart: -5,
