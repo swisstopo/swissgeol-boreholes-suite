@@ -2,6 +2,30 @@ apiVersion: v1
 entries:
   swissgeol-boreholes:
   - apiVersion: v2
+    appVersion: v2.2.158
+    created: "2026-12-14T14:15:05.26167048Z"
+    description: Borehole Data Management System
+    digest: 543f8bf7f3b7377243fca1e3f4dbec59397bcbc958587934808653c4c1b9bbde
+    home: https://www.swissgeol.ch/en
+    icon: https://raw.githubusercontent.com/swisstopo/swissgeol-boreholes-suite/main/src/client/public/favicon.ico
+    keywords:
+    - boreholes
+    - dataextraction
+    - swissgeol
+    - geoadmin
+    maintainers:
+    - email: support@geowerkstatt.ch
+      name: geowerkstatt
+      url: https://www.geowerkstatt.ch/
+    name: swissgeol-boreholes
+    sources:
+    - https://github.com/swisstopo/swissgeol-boreholes-suite
+    - https://github.com/swisstopo/swissgeol-boreholes-dataextraction
+    type: application
+    urls:
+    - https://github.com/swisstopo/swissgeol-boreholes-suite/releases/download/swissgeol-boreholes-1.1.12/swissgeol-boreholes-1.1.12.tgz
+    version: 1.1.12
+  - apiVersion: v2
     appVersion: v2.2.115
     created: "2026-12-10T14:35:20.134714093Z"
     description: Borehole Data Management System
@@ -531,6 +555,30 @@ entries:
     version: 0.10.0
   swissgeol-boreholes-extern-sync:
   - apiVersion: v2
+    appVersion: v2.2.158
+    created: "2026-12-14T14:15:05.505933731Z"
+    description: Synchronizes selected drilling data between a source and a target
+      database.
+    digest: 6d2f7498564124563944a331bf4319a445644699d428192a910401c2ecbd23b4
+    home: https://www.swissgeol.ch/en
+    icon: https://raw.githubusercontent.com/swisstopo/swissgeol-boreholes-suite/main/src/client/public/favicon.ico
+    keywords:
+    - boreholes
+    - swissgeol
+    - geoadmin
+    - sync
+    maintainers:
+    - email: support@geowerkstatt.ch
+      name: geowerkstatt
+      url: https://www.geowerkstatt.ch/
+    name: swissgeol-boreholes-extern-sync
+    sources:
+    - https://github.com/swisstopo/swissgeol-boreholes-suite
+    type: application
+    urls:
+    - https://github.com/swisstopo/swissgeol-boreholes-suite/releases/download/swissgeol-boreholes-extern-sync-1.1.7/swissgeol-boreholes-extern-sync-1.1.7.tgz
+    version: 1.1.7
+  - apiVersion: v2
     appVersion: v2.2.115
     created: "2026-11-16T12:55:21.743149138Z"
     description: Synchronizes selected drilling data between a source and a target
@@ -867,6 +915,31 @@ entries:
     - https://github.com/swisstopo/swissgeol-boreholes-suite/releases/download/swissgeol-boreholes-extern-sync-0.2.2/swissgeol-boreholes-extern-sync-0.2.2.tgz
     version: 0.2.2
   swissgeol-boreholes-view-sync:
+  - apiVersion: v2
+    appVersion: v2.2.158
+    created: "2026-12-14T14:15:05.747179153Z"
+    description: Synchronizes freely available drilling data from a source database
+      to a target database.
+    digest: 95c5bc6f4f6dbb57bbfc89c4a80f170d872c20645b40bb36b978ec75d037eb71
+    home: https://www.swissgeol.ch/en
+    icon: https://raw.githubusercontent.com/swisstopo/swissgeol-boreholes-suite/main/src/client/public/favicon.ico
+    keywords:
+    - boreholes
+    - swissgeol
+    - geoadmin
+    - sync
+    - free
+    maintainers:
+    - email: support@geowerkstatt.ch
+      name: geowerkstatt
+      url: https://www.geowerkstatt.ch/
+    name: swissgeol-boreholes-view-sync
+    sources:
+    - https://github.com/swisstopo/swissgeol-boreholes-suite
+    type: application
+    urls:
+    - https://github.com/swisstopo/swissgeol-boreholes-suite/releases/download/swissgeol-boreholes-view-sync-1.1.7/swissgeol-boreholes-view-sync-1.1.7.tgz
+    version: 1.1.7
   - apiVersion: v2
     appVersion: v2.2.115
     created: "2026-11-16T12:55:22.006336608Z"
@@ -1242,4 +1315,4 @@ entries:
     urls:
     - https://github.com/swisstopo/swissgeol-boreholes-suite/releases/download/swissgeol-boreholes-view-sync-0.3.2/swissgeol-boreholes-view-sync-0.3.2.tgz
     version: 0.3.2
-generated: "2026-12-10T14:35:20.134832212Z"
+generated: "2026-12-14T14:15:05.747577219Z"
